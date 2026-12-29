@@ -16,4 +16,6 @@ There is no build step and no server. GitHub Pages serves the `main` branch as i
 
 `test/ratings.md` says how the ratings below 1320 were measured.
 
+The Main menu button leaves a game; if it is still going, that is a resignation. Wins, losses and draws are kept on each device.
+
 The first person to join with an invite link gets the seat. Each player should come back on the same device and browser, where the game is saved.

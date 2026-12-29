@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>CheckPete</title>
-<meta name="claude:search" content="CheckPete is a standard chess game with full rules, played on a bright cobalt blue board with a yellow rook logo. Play against the computer at a chosen rating from 400 to 2800, with a coach mode that explains moves, or two players on one screen, or a friend online by invite link. Shows legal moves, captured pieces and the move list, with undo, resign and a Re-Pete rematch button.">
+<meta name="claude:search" content="CheckPete is a standard chess game with full rules, played on a bright cobalt blue board with a yellow rook logo. Play against the computer at a chosen rating from 400 to 2800 and keep a tally of wins and losses, with a coach mode that explains moves, or two players on one screen, or a friend online by invite link. Shows legal moves, captured pieces and the move list, with undo, resign and a Re-Pete rematch button.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
 <style>
@@ -22,7 +22,7 @@ input{font:500 16px Rubik,system-ui,sans-serif;width:100%;min-height:46px;paddin
 <body>
 <style>
 header{display:flex;align-items:center;gap:10px;padding:14px 16px;max-width:1080px;margin:auto}
-header svg{width:44px;height:44px;flex:none}h1{font-size:34px;line-height:1;font-weight:900}
+header svg{width:44px;height:44px;flex:none}header button{margin-left:auto;background:var(--deep);white-space:nowrap}h1{font-size:clamp(26px,8vw,34px);line-height:1;font-weight:900}
 main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
 @media(min-width:680px){main{grid-template-columns:minmax(0,1.6fr) minmax(250px,1fr);align-items:start}}
 .table{width:100%;max-width:min(100%,calc(100dvh - 190px));min-width:min(100%,300px);justify-self:center}
@@ -48,6 +48,7 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
 <header>
   <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#ffd32e"/><path d="M11 9h5v4h3.500V9h5v4H28V9h5v10l-4 3.500 1.500 9.500H13.500L15 22.500 11 19z" fill="#10183f"/><path d="M10 34h24v3.500H10z" fill="#10183f"/></svg>
   <h1>CheckPete</h1>
+  <button id="exit" hidden>Main menu</button>
 </header>
 <main>
   <div class="table">
@@ -70,6 +71,8 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
   #log{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:2.4em 1fr 1fr;max-height:210px;overflow-y:auto;font-size:15px;gap:2px 6px}
   #log span{opacity:.8}#log b{font-weight:500}#log b.now{color:var(--sun);font-weight:700}
   #say{min-height:1.2em}.note{font-size:14px}
+  .tally{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}.tally th{font-weight:500;text-align:right;padding:3px 0}.tally th:first-child{text-align:left;width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tally td{text-align:right;font-weight:700;padding:3px 0}.tally tbody tr{border-top:1px solid #ffffff33}
   .note a{color:#fff}
   @media(max-width:679px){body.menu aside{order:-1}}
   </style>
@@ -91,9 +94,13 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
         <label><input type="radio" name="side" value="b"><span>Black</span></label>
         <label><input type="radio" name="side" value="r"><span>Random</span></label>
       </fieldset>
+      <div id="pair" class="stack" hidden>
+        <label>White's name<input id="p1" maxlength="16" autocomplete="off" placeholder="Player 1"></label>
+        <label>Black's name<input id="p2" maxlength="16" autocomplete="off" placeholder="Player 2"></label>
+      </div>
       <label id="nameRow" hidden>Your nickname (your friend will see it)<input id="nick" maxlength="16" autocomplete="off"></label>
       <button class="go" id="start">Start game</button>
-      <button id="back" hidden>Back to my game</button>
+      <div id="record" class="stack" hidden><h2>Wins and losses</h2><table class="tally"></table><button id="wipe">Clear the tally</button></div>
       <p class="note">Computer from 1320 up: <a href="lib/stockfish/README.md">Stockfish</a>. Ratings are approximate.</p>
     </div>
     <div id="joining" class="stack" hidden>
@@ -115,10 +122,11 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
       </div>
       <div class="btns" id="offer" hidden><button class="go" id="yes">Accept draw</button><button id="no">Keep playing</button></div>
       <button class="go" id="again" hidden>Re-Pete</button>
+      <table class="tally" id="score"></table>
       <ol id="log" aria-label="Moves"></ol>
       <div class="btns">
         <button id="undo">Undo</button><button id="flip">Flip board</button>
-        <button id="draw">Offer draw</button><button id="resign">Resign</button><button id="fresh">New game</button>
+        <button id="draw">Offer draw</button><button id="resign">Resign</button><button id="fresh">Main menu</button>
       </div>
     </div>
   </aside>
@@ -158,7 +166,7 @@ const pic = p => {
 };
 
 // ---- State ----
-let game = new Game(), mode = 'cpu', elo = 400, coach = false, me = 'w', flipped = false, ended = null;
+let game = new Game(), mode = 'cpu', elo = 400, coach = false, names = { w: 'Player 1', b: 'Player 2' }, counted = false, me = 'w', flipped = false, ended = null;
 let playing = false, picked = -1, net = null, match = null, thinkId = 0, menuOpen = true;
 let lesson = {}, looked = null, tip = null; // coach: what is shown, its last look at your position, highlighted move
 
@@ -170,7 +178,8 @@ const myMove = () => {
   return game.turn === me;
 };
 const title = c => {
-  if (mode === 'two' || !playing) return SIDE[c];
+  if (!playing) return SIDE[c];
+  if (mode === 'two') return names[c];
   if (mode === 'cpu') return c === me ? 'You' : 'Computer (' + elo + ')';
   const p = net[c];
   return !p ? 'Waiting for your friend' : p.name + (c === net.you ? ' (you)' : p.here ? '' : ' (away)');
@@ -197,13 +206,58 @@ function drawWho(el, c) {
   el.children[1].textContent = title(c);
   el.children[2].innerHTML = took.map(pic).join('') + (lead > 0 ? `<b>+${lead}</b>` : '');
 }
+// ---- Tally of wins, losses and draws, kept on this device ----
+const book = () => { try { return JSON.parse(localStorage.getItem('checkpete-tally')) || {}; } catch { return {}; } };
+const line0 = (key, name) => ({ name, w: 0, l: 0, d: 0, ...book()[key] });
+const flip = x => ({ ...x, w: x.l, l: x.w });
+const twoKey = n => 't:' + n.toLowerCase();
+function bump(key, name, how) {
+  const all = book(), x = { w: 0, l: 0, d: 0, ...all[key], name };
+  x[how]++; all[key] = x;
+  try { localStorage.setItem('checkpete-tally', JSON.stringify(all)); } catch {}
+}
+function count() { // each finished game once
+  const r = playing && over();
+  if (!r) return;
+  const how = c => (!r.winner ? 'd' : r.winner === c ? 'w' : 'l');
+  if (mode === 'net') {
+    if (match.d.counted === net.round) return;
+    match.d.counted = net.round; match.save();
+    bump('f:' + match.d.friend, net[other(net.you)].name, how(net.you));
+  } else {
+    if (counted) return;
+    counted = true;
+    if (mode === 'cpu') bump('cpu', 'Computer', how(me));
+    else for (const c of 'wb') bump(twoKey(names[c]), names[c], how(c));
+    store();
+  }
+}
+function table(el, first, rows) {
+  el.innerHTML = '<thead><tr><th scope="col"></th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody>' + rows.map(x => `<tr><th scope="row"></th><td>${+x.w}</td><td>${+x.l}</td><td>${+x.d}</td></tr>`).join('') + '</tbody>';
+  el.querySelector('th').textContent = first;
+  el.querySelectorAll('tbody th').forEach((t, i) => { t.textContent = rows[i].name; }); // names are text, never markup
+}
+function drawTally() {
+  const all = book(), keys = Object.keys(all);
+  $('record').hidden = !keys.length;
+  if (keys.length) table($('record').querySelector('table'), '', keys.map(k => ({ ...all[k], name: k[0] === 't' ? all[k].name : 'You v ' + all[k].name })));
+  if (!playing) return;
+  let rows = [];
+  if (mode === 'two') rows = ['w', 'b'].map(c => line0(twoKey(names[c]), names[c]));
+  else if (mode === 'cpu') { const x = line0('cpu', 'You'); rows = [{ ...x, name: 'You' }, { ...flip(x), name: 'Computer' }]; }
+  else if (net.w && net.b) { const f = net[other(net.you)].name, x = line0('f:' + match.d.friend, f); rows = [{ ...x, name: net[net.you].name + ' (you)' }, { ...flip(x), name: f }]; }
+  $('score').hidden = !rows.length;
+  if (rows.length) table($('score'), 'Tally', rows);
+}
+
 function draw() {
+  count(); drawTally();
   drawBoard();
   drawWho($('top'), flipped ? 'w' : 'b'); drawWho($('bottom'), flipped ? 'b' : 'w');
   const isNet = mode === 'net', wait = isNet && playing && !(net.w && net.b), teach = mode === 'cpu' && coach && playing, r = playing && over();
   document.body.className = menuOpen || wait ? 'menu' : '';
   $('play').hidden = menuOpen; $('menu').hidden = !menuOpen || !$('joining').hidden;
-  $('back').hidden = !playing;
+  $('exit').hidden = !playing;
   $('invite').hidden = !wait || !net.host;
   $('lesson').hidden = !teach || !Object.keys(lesson).length;
   for (const [id, k] of [['lYou', 'you'], ['lMe', 'me'], ['lTip', 'tip']]) {
@@ -214,7 +268,7 @@ function draw() {
   $('show').hidden = !!r || !lesson.tip || !!tip || !looked; $('back1').hidden = lesson.grade !== 'bad' || !!r;
   $('offer').hidden = !(isNet && playing && !r && net.draw && net.draw !== net.you);
   $('again').hidden = !r; $('again').disabled = isNet && playing && !!net.again[net.you];
-  $('undo').hidden = isNet; $('undo').disabled = !game.log.length || (mode === 'cpu' && game.log.length === 1 && me === 'b');
+  $('undo').hidden = isNet || !!r; $('undo').disabled = !game.log.length || (mode === 'cpu' && game.log.length === 1 && me === 'b');
   $('draw').hidden = !isNet || !!r || wait; $('draw').disabled = isNet && playing && !!net.draw;
   $('resign').hidden = !!r || wait;
   $('log').innerHTML = game.log.map((l, i) => (i % 2 ? '' : `<span>${i / 2 + 1}.</span>`) + `<b${i === game.log.length - 1 ? ' class="now"' : ''}>${l.san}</b>`).join('');
@@ -222,15 +276,15 @@ function draw() {
   let head, line = '';
   if (r) {
     const mine = mode === 'cpu' ? me : isNet ? net.you : null;
-    head = !r.winner ? "It's a draw" : r.reason === 'checkmate' ? 'CheckPete!' : SIDE[r.winner] + ' wins';
-    line = r.winner ? (mine ? (r.winner === mine ? 'You win by ' : 'You lost by ') : SIDE[r.winner] + ' wins by ') + r.reason + '.' : 'Reason: ' + r.reason + '.';
+    head = !r.winner ? "It's a draw" : r.reason === 'checkmate' ? 'CheckPete!' : (mode === 'two' ? names[r.winner] : SIDE[r.winner]) + ' wins';
+    line = r.winner ? (mine ? (r.winner === mine ? 'You win by ' : 'You lost by ') : names[r.winner] + ' wins by ') + r.reason + '.' : 'Reason: ' + r.reason + '.';
     if (isNet && net.again[other(net.you)]) line += ' Your friend wants a rematch.';
     else if (isNet && net.again[net.you]) line += ' Waiting for your friend to accept the rematch.';
   } else if (wait && net.full) { head = 'This game already has two players'; }
   else if (wait && !net.host) { head = 'Connecting to your friend'; line = 'If nothing happens, ask them to open their game.'; }
   else if (wait) { head = 'Invite your friend'; line = 'Keep this page open. The game starts when they join.'; }
   else {
-    head = mode === 'two' ? SIDE[game.turn] + ' to move' : myMove() || (isNet && playing && game.turn === net.you) ? 'Your move' : title(game.turn).replace(' (away)', '') + (mode === 'cpu' ? ' is thinking' : ' to move');
+    head = mode === 'two' ? names[game.turn] + ' to move' : myMove() || (isNet && playing && game.turn === net.you) ? 'Your move' : title(game.turn).replace(' (away)', '') + (mode === 'cpu' ? ' is thinking' : ' to move');
     if (game.check()) line = 'Check!';
     if (isNet && playing && !net[other(net.you)].here) line += " Your friend is away. They'll get your move when you're both here.";
     if (isNet && playing && net.draw === net.you) line += ' You offered a draw.';
@@ -375,12 +429,14 @@ async function suggest(on) {
 }
 
 // ---- Saving a game on this device ----
-const snapshot = () => (playing && mode !== 'net' ? { mode, elo, coach, me, flipped, ended, moves: game.moves } : null);
+const snapshot = () => (playing && mode !== 'net' ? { mode, elo, coach, names, counted, me, flipped, ended, moves: game.moves } : null);
 function store() { try { localStorage.setItem('checkpete', JSON.stringify(snapshot())); } catch {} }
 function restore(d) {
   if (!d || !Array.isArray(d.moves) || !['cpu', 'two'].includes(d.mode)) return false;
   try { game = new Game(d.moves); } catch { game = new Game(); return false; }
-  ({ mode, me } = d); flipped = !!d.flipped; coach = !!d.coach; elo = Math.min(Brain.MAX, Math.max(Brain.MIN, +d.elo || Brain.MIN)); ended = d.ended || null;
+  ({ mode, me } = d); flipped = !!d.flipped; coach = !!d.coach; counted = !!d.counted;
+  if (d.names) names = { w: String(d.names.w), b: String(d.names.b) };
+  elo = Math.min(Brain.MAX, Math.max(Brain.MIN, +d.elo || Brain.MIN)); ended = d.ended || null;
   playing = true; menuOpen = false;
   computer();
   return true;
@@ -388,7 +444,7 @@ function restore(d) {
 
 function begin() {
   leaveNet(); lesson = {}; looked = tip = null;
-  game = new Game(); ended = null; picked = -1; playing = true; menuOpen = false;
+  game = new Game(); ended = null; counted = false; picked = -1; playing = true; menuOpen = false;
   flipped = mode === 'cpu' && me === 'b';
   store(); draw(); computer();
 }
@@ -423,7 +479,7 @@ const pick = n => document.querySelector(`input[name=${n}]:checked`).value;
 const nick = v => { try { if (v === undefined) return localStorage.getItem('checkpete-nick') || ''; localStorage.setItem('checkpete-nick', v); } catch {} return v || ''; };
 const showOptions = () => {
   const m = pick('mode');
-  $('levels').hidden = m !== 'cpu'; $('coachRow').hidden = m !== 'cpu'; $('sides').hidden = m === 'two'; $('nameRow').hidden = m !== 'net';
+  $('levels').hidden = m !== 'cpu'; $('coachRow').hidden = m !== 'cpu'; $('sides').hidden = m === 'two'; $('pair').hidden = m !== 'two'; $('nameRow').hidden = m !== 'net';
   $('start').textContent = m === 'net' ? 'Create invite' : 'Start game';
 };
 $('modes').onchange = showOptions;
@@ -438,9 +494,8 @@ $('show').onclick = () => {
   draw();
 };
 $('back1').onclick = () => $('undo').click();
-$('start').onclick = async () => {
+$('start').onclick = () => {
   const m = pick('mode'), side = pick('side');
-  if (playing && !over() && game.log.length && !(await ask('Leave the game you are playing?', 'Start a new one'))) return;
   if (m === 'net') {
     nick($('nick').value.trim());
     enter(Match.create($('nick').value, side));
@@ -449,10 +504,31 @@ $('start').onclick = async () => {
   mode = m; elo = +$('elo').value; coach = $('coach').checked;
   try { localStorage.setItem('checkpete-set', JSON.stringify({ elo, coach })); } catch {}
   me = side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
+  if (m === 'two') {
+    const a = $('p1').value.trim() || 'Player 1', b = $('p2').value.trim() || 'Player 2';
+    names = { w: a, b: a.toLowerCase() === b.toLowerCase() ? b + ' 2' : b };
+    try { localStorage.setItem('checkpete-pair', JSON.stringify([$('p1').value.trim(), $('p2').value.trim()])); } catch {}
+  }
   begin();
 };
-$('back').onclick = () => { menuOpen = false; draw(); };
-$('fresh').onclick = () => { menuOpen = true; picked = -1; draw(); };
+// Leaving a game that is still going is resigning it
+$('exit').onclick = $('fresh').onclick = async () => {
+  const live = () => playing && !over() && (mode === 'net' ? !!(net.w && net.b) : game.log.length > 0);
+  if (live()) {
+    const who = mode === 'two' ? names[game.turn] + ' will resign' : 'You will resign';
+    if (!(await ask('Leave this game? ' + who + ' and it counts as a loss.', 'Resign and leave'))) return;
+    if (live()) resign();
+  }
+  stopThinking(); leaveNet();
+  playing = false; menuOpen = true; picked = -1; ended = null; flipped = false; lesson = {}; looked = tip = null;
+  mode = pick('mode'); game = new Game();
+  store(); draw(); scrollTo(0, 0);
+};
+$('wipe').onclick = async () => {
+  if (!(await ask('Clear all wins and losses on this device?', 'Clear'))) return;
+  try { localStorage.removeItem('checkpete-tally'); } catch {}
+  draw();
+};
 $('flip').onclick = () => { flipped = !flipped; draw(); store(); };
 $('undo').onclick = () => {
   stopThinking(); ended = null; picked = -1; lesson = {}; looked = tip = null;
@@ -460,17 +536,17 @@ $('undo').onclick = () => {
   if (mode === 'cpu' && game.turn !== me) game.undo();
   store(); draw(); computer();
 };
-$('resign').onclick = async () => {
-  if (!(await ask('Resign this game?', 'Resign')) || over()) return;
+function resign() {
   if (mode === 'net') { const bad = match.act({ type: 'resign' }); if (bad) problem(bad); return; }
   stopThinking();
   ended = { winner: other(mode === 'cpu' ? me : game.turn), reason: 'resignation' };
   picked = -1; store(); draw();
-};
+}
+$('resign').onclick = async () => { if ((await ask('Resign this game?', 'Resign')) && playing && !over()) resign(); };
 const send = type => () => { const bad = match.act({ type }); if (bad) problem(bad); };
 $('draw').onclick = $('yes').onclick = send('draw');
 $('no').onclick = send('nodraw');
-$('again').onclick = () => { if (mode === 'net') return send('again')(); if (mode === 'cpu') me = other(me); begin(); };
+$('again').onclick = () => { if (mode === 'net') return send('again')(); if (mode === 'cpu') me = other(me); else names = { w: names.b, b: names.w }; begin(); };
 $('copy').onclick = async () => {
   let ok = false;
   try { await navigator.clipboard.writeText($('link').value); ok = true; }
@@ -488,6 +564,7 @@ function start(data) {
   $('nick').value = $('joinNick').value = nick();
   let saved = data && data.moves ? data : null, set = null;
   try { saved = saved || JSON.parse(localStorage.getItem('checkpete')); set = JSON.parse(localStorage.getItem('checkpete-set')); } catch {}
+  try { [$('p1').value, $('p2').value] = JSON.parse(localStorage.getItem('checkpete-pair')); } catch {}
   if (set) { $('elo').value = set.elo; $('coach').checked = !!set.coach; }
   showElo(); showOptions();
   const code = invited(), mine = code && Match.saved(code);

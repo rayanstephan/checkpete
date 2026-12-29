@@ -7,6 +7,10 @@
   const clean = n => String(n || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16) || 'Player';
   const random = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  // The same id every time on this device, so a friend's tally carries over to the next invite
+  const myId = () => {
+    try { const k = 'checkpete-id', v = localStorage.getItem(k) || random(6); localStorage.setItem(k, v); return v; } catch { return random(6); }
+  };
   const blank = () => ({ draw: -1, nodraw: -1, resign: false, again: false });
   const whole = v => (Number.isInteger(v) ? v : -1);
 
@@ -16,10 +20,10 @@
     static saved(code) { return load()[code] || null; }
     static create(name, colour, onChange) {
       const first = colour === 'w' || colour === 'b' ? colour : 'wb'[crypto.getRandomValues(new Uint8Array(1))[0] & 1];
-      return new Match({ code: random(12), host: true, id: random(6), friend: null, first, round: 1, moves: [], mine: { name: clean(name), ...blank() }, his: null, n: 0 }, onChange);
+      return new Match({ code: random(12), host: true, id: myId(), friend: null, first, round: 1, moves: [], mine: { name: clean(name), ...blank() }, his: null, n: 0 }, onChange);
     }
     static join(code, name, onChange) {
-      return new Match({ code, host: false, id: random(6), friend: null, first: null, round: 1, moves: [], mine: { name: clean(name), ...blank() }, his: null, n: 0 }, onChange);
+      return new Match({ code, host: false, id: myId(), friend: null, first: null, round: 1, moves: [], mine: { name: clean(name), ...blank() }, his: null, n: 0 }, onChange);
     }
 
     async open() {
