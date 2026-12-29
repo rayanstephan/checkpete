@@ -6,3 +6,4 @@
 - **3D library:** [three.js](https://threejs.org), MIT licence, in `lib/three/LICENSE.txt`.
 - **Computer player from 1320 up, and the coach's analysis:** [Stockfish](https://stockfishchess.org), GPL version 3, in `lib/stockfish/`.
 - **Font:** Rubik, SIL Open Font Licence.
+- **Coach's voice:** recorded with [Kokoro](https://github.com/hexgrad/kokoro), an open voice model, Apache 2.0 licence.

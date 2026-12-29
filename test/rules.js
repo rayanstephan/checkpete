@@ -42,22 +42,37 @@ for (const [level, how] of [['depth 1', { depth: 1 }], ['full', { ms: 800 }]]) {
 
 // ---- Coach ----
 const Coach = require('../js/coach.js');
-const say = (moves, m) => Coach.sentence(Coach.study(moves.split(' ').filter(Boolean), m, 'my', 'your'));
-assert.match(say('e2e4 e7e5', 'g1f3'), /threatens to take your pawn on e5/);
-assert.match(say('e2e4 d7d5', 'e4d5'), /swaps|wins|takes/);
-assert.match(say('f2f3 e7e5 g2g4', 'd8h4'), /is checkmate/);
-assert.match(say('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5', 'e1g1'), /king away safely/);
-assert.match(say('e2e4 e7e5 f1c4 b8c6', 'd1h5'), /checkmate on f7/);
-assert.match(say('e2e4 e7e5 d1h5 g8f6', 'h5e5'), /wins your pawn|takes your pawn/);
-const j = Coach.judge(['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5'], 'g8f6', 'g7g6', 0, -10000, 'h5f7');
-assert.strictEqual(j.grade, 'bad'); console.log('ok  coach: "' + j.text + '"');
-// Nothing the coach says may crash, in any position it could meet
+const at = moves => new Game(moves.split(' ').filter(Boolean));
+const say = (moves, m) => Coach.text(Coach.facts(at(moves), m, 'my', 'your').list);
+assert.match(say('e2e4 e7e5', 'g1f3'), /attacks your pawn on e5\. Nothing protects it/);
+assert.match(say('e2e4 d7d5', 'e4d5'), /takes your pawn|swaps my pawn/);
+assert.match(say('f2f3 e7e5 g2g4', 'd8h4'), /That's checkmate/);
+assert.match(say('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5', 'e1g1'), /king safe/);
+assert.match(say('e2e4 e7e5 f1c4 b8c6', 'd1h5'), /threatens checkmate/);
+assert.match(say('e2e4 e7e5 d1h5 g8f6', 'h5e5'), /takes your pawn/);
+assert.match(say('e2e4 e7e6 d2d4 d7d5 b1c3', 'f8b4'), /pins your knight on c3.*king is right behind/);
+const fork = new Game([], 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1');
+assert.match(Coach.text(Coach.facts(fork, 'd5c7', 'my', 'your').list), /check.*rook on a8.*fork/);
+const slip = Coach.judge(at('e2e4 e7e5 f1c4 b8c6 d1h5'), 'g8f6', 'g7g6', 0, -10000, { best: 'h5f7', pv: ['h5f7'] }, null, ['g7g6']);
+assert.strictEqual(slip.grade, 'bad'); console.log('ok  coach: "' + Coach.text(slip.say) + '"');
+// Openings are real moves, and every sentence he can say has been recorded
+for (const [moves, text] of Coach.OPENINGS) {
+  const g = new Game();
+  for (const s of moves.split(' ')) {
+    const m = g.legal().map(x => 'abcdefgh'[x.a & 7] + (8 - (x.a >> 3)) + 'abcdefgh'[x.z & 7] + (8 - (x.z >> 3)) + x.p).find(u => { const ok = g.play(u).san.replace(/[+#]/, '') === s; g.undo(); return ok; });
+    assert.ok(m, moves + ': ' + s); g.play(m);
+  }
+  assert.ok(Coach.opening(g.moves), text);
+}
+const fs = require('fs'), need = Coach.script().map(x => Coach.slug(x[0])), have = new Set(fs.readdirSync(__dirname + '/../sounds/coach').map(f => f.replace('.mp3', '')));
+assert.deepStrictEqual(need.filter(n => !have.has(n)), [], 'phrases to record');
 for (let n = 0; n < 60; n++) {
   const g = new Game();
   while (!g.result() && g.log.length < 120) {
     const l = g.legal(), m = l[Math.random() * l.length | 0], t = 'abcdefgh'[m.a & 7] + (8 - (m.a >> 3)) + 'abcdefgh'[m.z & 7] + (8 - (m.z >> 3)) + m.p;
-    assert.ok(Coach.sentence(Coach.study(g.moves, t, 'my', 'your')) && !/undefined|NaN/.test(Coach.advise(g.moves, t, 0)));
+    for (const w of [['my', 'your'], ['your', 'my']]) for (const x of Coach.facts(g, t, ...w).list) for (const c of x.c) assert.ok(have.has(c), c);
+    for (const c of Coach.clips([...Coach.mine(g, t, null, 0).say, ...Coach.advise(g, { best: t, pv: [t], mate: 0 }, null, false)]).flat()) assert.ok(have.has(c), c);
     g.play(t);
   }
 }
-console.log('ok  coach spoke in 60 random games');
+console.log('ok  coach spoke in 60 random games, ' + need.length + ' phrases recorded');

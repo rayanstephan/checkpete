@@ -1,4 +1,4 @@
-/* Piece sounds and the coach's speaking voice. */
+/* Piece sounds and the coach's voice. The coach is made of recorded phrases (sounds/coach/, made by tools/voice.py). */
 (function () {
   'use strict';
   const FILES = { place: ['place1', 'place2', 'place3', 'place4'], lift: ['lift1', 'lift2'], knock: ['knock'] };
@@ -23,34 +23,45 @@
     s.connect(g).connect(ctx.destination); s.start();
   }
 
-  // ---- Voice ----
-  const talk = window.speechSynthesis, PIECE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
-  const sq = s => s[0].toUpperCase() + ' ' + s[1];
-  // Chess notation the way a person says it
-  const aloud = t => t
-    .replace(/O-O-O[+#]?/g, 'castle queenside').replace(/O-O[+#]?/g, 'castle kingside')
-    .replace(/\b([KQRBN])([a-h]?[1-8]?)(x?)([a-h][1-8])[+#]?/g, (m, p, f, x, z) => PIECE[p] + (x ? ' takes ' : ' to ') + sq(z))
-    .replace(/\b[a-h]x([a-h][1-8])(?:=([QRBN]))?[+#]?/g, (m, z, q) => 'pawn takes ' + sq(z) + (q ? ' and becomes a ' + PIECE[q] : ''))
-    .replace(/\b([a-h][1-8])=([QRBN])[+#]?/g, (m, z, q) => 'pawn to ' + sq(z) + ' and becomes a ' + PIECE[q])
-    .replace(/(played |Play |Now |move\. |mistake\. |^)([a-h][1-8])\b[+#]?/g, (m, a, z) => a + 'pawn to ' + sq(z))
-    .replace(/\b([a-h][1-8])\b/g, (m, z) => sq(z));
-  function voice() {
-    const v = (talk?.getVoices() || []).filter(x => /^en/i.test(x.lang));
-    const mark = x => (/natural|neural|enhanced|premium|siri/i.test(x.name) ? 8 : 0) + (/male\b/i.test(x.name) && !/female/i.test(x.name) ? 4 : 0) + (/\b(Lee|Daniel|Gordon|Arthur|William|Ryan|Oliver|Aaron|Guy)\b/i.test(x.name) ? 5 : 0) + (/en.AU/i.test(x.lang) ? 3 : /en.GB/i.test(x.lang) ? 2 : 0) - (/compact|espeak|eloquence|Albert|Zarvox|Bells|Whisper/i.test(x.name + x.voiceURI) ? 9 : 0);
-    return v.sort((a, b) => mark(b) - mark(a))[0];
+  // ---- The coach's voice ----
+  const clips = new Map(); // name -> promise of {buf, from, len}, or null if it can't be had
+  function clip(n) {
+    if (!clips.has(n)) clips.set(n, fetch('sounds/coach/' + n + '.mp3').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then(buf => {
+        // MP3 adds a little silence at both ends: find where the voice really is
+        const d = buf.getChannelData(0); let a = 0, z = d.length - 1;
+        while (a < z && Math.abs(d[a]) < 0.004) a++;
+        while (z > a && Math.abs(d[z]) < 0.004) z--;
+        a = Math.max(0, a - buf.sampleRate * 0.006); z = Math.min(d.length, z + buf.sampleRate * 0.02);
+        return { buf, from: a / buf.sampleRate, len: (z - a) / buf.sampleRate };
+      }).catch(() => { clips.delete(n); return null; }));
+    return clips.get(n);
   }
-  talk?.getVoices();
+  let turn = 0, line = Promise.resolve(), playing = [], free = 0;
   const Sound = {
     get on() { return on; }, set on(v) { on = v; if (!v) Sound.hush(); },
-    play, aloud,
-    say(text) { // adds to what he is already saying
-      if (!on || !talk || !text) return;
-      const u = new SpeechSynthesisUtterance(aloud(text)), v = voice();
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-AU';
-      u.rate = 0.98; u.pitch = 0.95;
-      talk.speak(u);
+    play,
+    // sentences: [{c: [clip, clip]}], said after anything he is already saying
+    say(sentences) {
+      if (!on || !sentences || !sentences.length) return;
+      wake(); if (!ctx) return;
+      const mine = turn, ready = sentences.map(s => Promise.all(s.c.map(clip)));
+      line = line.then(async () => {
+        for (const wait of ready) {
+          const parts = await wait;
+          if (mine !== turn || !on) return;
+          if (parts.some(x => !x)) continue; // never say half a sentence
+          let at = Math.max(ctx.currentTime + 0.04, free);
+          for (const x of parts) {
+            const s = ctx.createBufferSource(); s.buffer = x.buf; s.connect(ctx.destination); s.start(at, x.from, x.len);
+            playing.push(s); s.onended = () => { playing = playing.filter(y => y !== s); };
+            at += x.len + 0.015;
+          }
+          free = at + 0.26;
+        }
+      });
     },
-    hush() { talk?.cancel(); }
+    hush() { turn++; for (const s of playing) { try { s.stop(); } catch { /* finished */ } } playing = []; free = 0; }
   };
   window.Sound = Sound;
 })();

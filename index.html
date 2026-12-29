@@ -130,9 +130,11 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
       <div aria-live="polite"><h2 id="status"></h2><p id="say"></p></div>
       <div id="lesson" class="stack" aria-live="polite" hidden>
         <div id="lYou" hidden><h3>Your last move</h3><p></p></div>
+        <div class="btns" id="choice" hidden><button class="go" id="back1">Take my move back</button><button id="why">Show me why</button><button id="carry">Carry on</button></div>
         <div id="lMe" hidden><h3>What I'm doing</h3><p></p></div>
-        <div id="lTip" hidden><h3>Suggestion</h3><p></p></div>
-        <div class="btns"><button id="back1">Take my move back</button></div>
+        <div id="lTip" hidden><h3>What to play now</h3><p></p></div>
+        <div class="btns"><button class="go" id="demo">Show me</button><button id="repeat">Say it again</button></div>
+        <div id="lState" hidden><h3>How the game is going</h3><p></p></div>
       </div>
       <div id="invite" class="stack" hidden>
         <label>Send this link to your friend<input id="link" readonly></label>
@@ -193,11 +195,13 @@ const pic = p => {
 // ---- State ----
 let game = new Game(), mode = 'cpu', elo = 400, coach = false, names = { w: 'Player 1', b: 'Player 2' }, counted = false, me = 'w', flipped = false, ended = null;
 let playing = false, picked = -1, net = null, match = null, thinkId = 0, menuOpen = true;
-let lesson = {}, looked = null, tip = null; // coach: what is shown, its last look at your position, highlighted move
+// Coach: sentences on show ({you, grade, me, tip, state}), his last look at your position, the highlighted move,
+// what he is threatening, how he last judged the game, and the line being shown on the board
+let lesson = {}, looked = null, tip = null, danger = null, mood = null, demo = null, carryOn = null, blame = null;
 
 const over = () => (mode === 'net' ? net && net.result : ended || game.result());
 const myMove = () => {
-  if (!playing || menuOpen || over()) return false;
+  if (!playing || menuOpen || demo || carryOn || over()) return false;
   if (mode === 'two') return true;
   if (mode === 'net') return !!(net.w && net.b) && game.turn === net.you;
   return game.turn === me;
@@ -303,7 +307,7 @@ function bump(key, name, how) {
   try { localStorage.setItem('checkpete-tally', JSON.stringify(all)); } catch {}
 }
 function count() { // each finished game once
-  const r = playing && over();
+  const r = playing && !demo && over();
   if (!r) return;
   const how = c => (!r.winner ? 'd' : r.winner === c ? 'w' : 'l');
   if (mode === 'net') {
@@ -346,12 +350,13 @@ function draw() {
   $('exit').hidden = !playing;
   $('invite').hidden = !wait || !net.host;
   $('lesson').hidden = !teach || !Object.keys(lesson).length;
-  for (const [id, k] of [['lYou', 'you'], ['lMe', 'me'], ['lTip', 'tip']]) {
-    $(id).hidden = !lesson[k];
-    const t = lesson[k] || ''; if ($(id).lastElementChild.textContent !== t) $(id).lastElementChild.textContent = t;
+  for (const [id, k] of [['lYou', 'you'], ['lMe', 'me'], ['lTip', 'tip'], ['lState', 'state']]) {
+    $(id).hidden = !lesson[k]?.length;
+    const t = Coach.text(lesson[k] || []); if ($(id).lastElementChild.textContent !== t) $(id).lastElementChild.textContent = t;
   }
   $('lYou').lastElementChild.className = lesson.grade === 'bad' ? 'bad' : '';
-  $('back1').hidden = lesson.grade !== 'bad' || !!r;
+  $('choice').hidden = !carryOn; $('demo').hidden = !lesson.tip || !looked || !!r || !!carryOn; $('repeat').hidden = !lesson.me && !lesson.tip && !lesson.you;
+  $('demo').disabled = $('why').disabled = !!demo;
   $('offer').hidden = !(isNet && playing && !r && net.draw && net.draw !== net.you);
   $('again').hidden = !r; $('again').disabled = isNet && playing && !!net.again[net.you];
   $('undo').hidden = isNet || !!r; $('undo').disabled = !game.log.length || (mode === 'cpu' && game.log.length === 1 && me === 'b');
@@ -366,7 +371,9 @@ function draw() {
     line = r.winner ? (mine ? (r.winner === mine ? 'You win by ' : 'You lost by ') : names[r.winner] + ' wins by ') + r.reason + '.' : 'Reason: ' + r.reason + '.';
     if (isNet && net.again[other(net.you)]) line += ' Your friend wants a rematch.';
     else if (isNet && net.again[net.you]) line += ' Waiting for your friend to accept the rematch.';
-  } else if (wait && net.full) { head = 'This game already has two players'; }
+  } else if (demo) { head = 'Watch this'; line = 'The board goes back in a moment.'; }
+  else if (carryOn) { head = 'Hold on'; line = 'Take that move back, or carry on?'; }
+  else if (wait && net.full) { head = 'This game already has two players'; }
   else if (wait && !net.host) { head = 'Connecting to your friend'; line = 'If nothing happens, ask them to open their game.'; }
   else if (wait) { head = 'Invite your friend'; line = 'Keep this page open. The game starts when they join.'; }
   else {
@@ -482,13 +489,28 @@ const drop = e => {
 };
 addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 
-// ---- Computer ----
-const stopThinking = () => { thinkId++; Brain.drop(); };
+// ---- Computer and coach ----
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const stopThinking = () => { thinkId++; Brain.drop(); endDemo(); if (carryOn) { const f = carryOn; carryOn = null; f(); } };
+// Play a line out on the board, then put everything back
+function endDemo() { if (demo) { game = demo.keep; tip = demo.tip; demo = null; } }
+async function showLine(moves) {
+  if (demo || !moves.length) return;
+  const d = demo = { keep: game, tip };
+  game = new Game(d.keep.moves); tip = null; picked = -1; draw();
+  for (const m of moves) {
+    await wait(650);
+    if (demo !== d || !game.play(m)) break;
+    drawBoard();
+    if (real && !wantFlat) await real.idle(); else await wait(500);
+  }
+  await wait(1700);
+  if (demo === d) { endDemo(); draw(); }
+}
 async function computer() {
   stopThinking();
   const id = thinkId, on = () => id === thinkId && playing && mode === 'cpu' && !over();
-  if (coach && mode === 'cpu' && playing && over()?.reason === 'checkmate' && over().winner === me) Sound.say('Checkmate! Well played.');
+  if (coach && mode === 'cpu' && playing && over()?.reason === 'checkmate' && over().winner === me) { lesson = { you: [{ t: 'Checkmate. Well played!', c: ['checkmate-well-played'] }] }; Sound.say(lesson.you); draw(); }
   if (!on()) return;
   const before = game.moves;
   if (game.turn !== me) {
@@ -504,16 +526,16 @@ async function computer() {
     if (real && !wantFlat) await real.idle();
     if (!on() || !game.play(move)) return;
     if (coach) {
-      const f = Coach.study(before, move, 'my', 'your');
-      lesson.me = 'I played ' + f.san + '. It ' + Coach.sentence(f) + '.';
-      if (lesson.grade !== 'bad') Sound.say(lesson.me); else Sound.say('I played ' + f.san + '.');
-      if (over()) Sound.say(over().winner ? 'Good game. Want a rematch?' : "It's a draw. Good game.");
+      lesson.me = Coach.mine(new Game(before), move, null, 0).say;
+      if (!lesson.you) lesson.you = null;
+      if (over()) lesson.me.push(Coach.line(over().winner ? 'lost' : 'draw'));
+      Sound.say(over() ? lesson.me : lesson.me.slice(0, 3));
     }
     store(); draw();
   }
-  if (coach && on()) await suggest(on);
+  if (coach && on()) await suggest(on, before.length < game.log.length ? before : null);
 }
-// The coach's view of the move you just made
+// The coach's view of the move you just made. After a real mistake he stops, so you can take it back
 async function review(moves, on) {
   const earlier = moves.slice(0, -1);
   lesson = {}; draw();
@@ -522,24 +544,44 @@ async function review(moves, on) {
   if (!was || !on()) return;
   const now = await Brain.study(moves);
   if (!now || !on()) return;
-  const j = Coach.judge(earlier, moves[moves.length - 1], was.best, was.cp, -now.cp, now.best);
-  lesson.you = j.text; lesson.grade = j.grade;
-  Sound.say(j.grade === 'bad' ? j.text : j.text.split('. ')[0] + '.');
-  draw();
+  const j = Coach.judge(new Game(earlier), moves[moves.length - 1], was.best, was.cp, -now.cp, now, danger, was.pv);
+  looked = { cp: -now.cp, at: '' }; // to tell later whether his reply was a slip
+  lesson.you = j.say; lesson.grade = j.grade;
+  const o = Coach.opening(moves); if (o) lesson.state = [o];
+  if (j.grade === 'bad') {
+    lesson.you.push(Coach.line('again')); blame = now.pv.slice(0, 3);
+    Sound.say(lesson.you); draw();
+    await new Promise(go => { carryOn = go; draw(); });
+    return;
+  }
+  Sound.say(lesson.you.slice(0, 1).concat(o || [])); draw();
 }
-async function suggest(on) {
-  const moves = game.moves, last = looked;
-  looked = null;
+// Your turn: his threat, how the game stands, and what to play
+async function suggest(on, before) {
+  const moves = game.moves, last = looked, position = new Game(moves);
+  looked = null; danger = null;
   const r = await Brain.study(moves);
   if (!on()) return;
-  if (!r) { if (!Brain.working) { lesson.tip = 'Suggestions could not load. Check your connection and reload the page.'; draw(); } return; }
+  if (!r) { if (!Brain.working) { lesson.tip = [{ t: 'Suggestions could not load. Check your connection and reload the page.', c: [] }]; draw(); } return; }
+  if (before) { // what would he do if you did nothing?
+    const f = Coach.passFen(position), t = f && await Brain.glance(f);
+    if (!on()) return;
+    const m = Coach.mine(new Game(before), moves[moves.length - 1], t, r.cp), extra = m.say.slice(lesson.me?.length || 0);
+    danger = m.danger; lesson.me = m.say; Sound.say(extra);
+  }
   looked = { ...r, at: moves.join() };
-  // Did the computer's own move give something away?
-  const slip = last && lesson.me && Coach.chance(r.cp) - Coach.chance(last.cp) > 0.1 && lesson.grade !== 'bad';
-  lesson.tip = (slip ? 'I think I made a mistake there. ' : '') + Coach.advise(moves, r.best, r.mate);
+  const st = Coach.standing(position.s, r.cp, r.mate, me), o = Coach.opening(moves);
+  lesson.state = [...st.say, ...(o ? [o] : lesson.state?.length === 1 && before ? lesson.state : [])];
+  if (mood !== null && mood !== st.key) Sound.say(st.say); else if (o) Sound.say([o]);
+  mood = st.key;
+  // Did his own move give something away?
+  const slip = before && last && Coach.chance(r.cp) - Coach.chance(last.cp) > 0.1 && lesson.grade !== 'bad';
+  lesson.tip = Coach.advise(position, r, danger, slip);
+  if (moves.length >= 16 && moves.length < 40 && !lesson.tip.some(x => /king safe/.test(x.t)) && position.s.k[me] === (me === 'w' ? 60 : 4) && position.s.c & (me === 'w' ? 3 : 12) && moves.length % 6 < 2) lesson.tip.push(Coach.line('castle'));
   const q = n => 'abcdefgh'.indexOf(n[0]) + (8 - n[1]) * 8;
   tip = { a: q(r.best), z: q(r.best.slice(2)) };
-  Sound.say(lesson.tip);
+  const aloud = lesson.tip.slice(0, 4); if (/^I'd probably/.test(aloud[aloud.length - 1].t)) aloud.pop();
+  Sound.say(aloud);
   draw();
 }
 
@@ -558,8 +600,8 @@ function restore(d) {
 }
 
 function begin() {
-  Sound.hush(); if (mode === 'cpu' && coach) Sound.say("I'm your coach. I'll tell you what I'm doing and what to play.");
-  leaveNet(); lesson = {}; looked = tip = null;
+  Sound.hush(); if (mode === 'cpu' && coach) Sound.say([Coach.line('hello')]);
+  stopThinking(); mood = null; danger = null; leaveNet(); lesson = {}; looked = tip = null;
   game = new Game(); ended = null; counted = false; picked = -1; playing = true; menuOpen = false;
   flipped = mode === 'cpu' && me === 'b';
   store(); draw(); computer();
@@ -611,6 +653,10 @@ $('sayit').onsubmit = e => { e.preventDefault(); if (match) match.say($('msg').v
 $('quick').onclick = e => { const b = e.target.closest('button'); if (b && match) match.say(b.textContent); };
 $('mute').onclick = () => { muted = !muted; $('toast').hidden = true; drawChat(); };
 $('back1').onclick = () => $('undo').click();
+$('carry').onclick = () => { if (carryOn) { const f = carryOn; carryOn = null; Sound.hush(); f(); draw(); } };
+$('why').onclick = () => { if (blame) showLine(blame); };
+$('demo').onclick = () => { if (looked && looked.at === game.moves.join()) showLine(looked.pv.slice(0, looked.mate > 0 ? 7 : 3)); };
+$('repeat').onclick = () => { Sound.hush(); Sound.say(carryOn ? lesson.you : [...(lesson.me || []), ...(lesson.tip || [])]); };
 $('start').onclick = () => {
   const m = pick('mode'), side = pick('side');
   if (m === 'net') {

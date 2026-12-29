@@ -363,7 +363,7 @@
     return uci(best.m);
   }
 
-  const api = { START, Game, parse, fen, legal, make, unmake, inCheck, perft, think, name, square, colour, other };
+  const api = { START, Game, parse, fen, legal, make, unmake, inCheck, key, perft, think, name, square, colour, other };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     self.ChessEngine = api;

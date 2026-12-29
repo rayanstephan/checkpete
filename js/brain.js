@@ -50,7 +50,7 @@
     job = queue.shift();
     fish.postMessage('setoption name UCI_LimitStrength value ' + !!job.elo);
     if (job.elo) fish.postMessage('setoption name UCI_Elo value ' + job.elo);
-    fish.postMessage('position startpos' + (job.moves.length ? ' moves ' + job.moves.join(' ') : ''));
+    fish.postMessage('position ' + (typeof job.moves === 'string' ? 'fen ' + job.moves : 'startpos' + (job.moves.length ? ' moves ' + job.moves.join(' ') : '')));
     fish.postMessage('go ' + job.go);
     job.timer = setTimeout(fail, 30000); // includes the first download
   }
@@ -85,5 +85,5 @@
     }
     return think(moves, settings(elo));
   }
-  window.Brain = { MIN, MAX, settings, move, drop, study: moves => ask(moves, 'depth 14 movetime 700'), get working() { return !dead; } };
+  window.Brain = { MIN, MAX, settings, move, drop, study: moves => ask(moves, 'depth 14 movetime 700'), glance: fen => ask(fen, 'depth 12 movetime 400'), get working() { return !dead; } };
 })();
