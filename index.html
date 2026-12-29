@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CheckPete</title>
+<meta name="claude:search" content="CheckPete is a standard chess game with full rules, played on a bright cobalt blue board with a yellow rook logo. Play against the computer at a chosen rating from 400 to 2800, with a coach mode that explains moves, or two players on one screen, or a friend online by invite link. Shows legal moves, captured pieces and the move list, with undo, resign and a Re-Pete rematch button.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
+<style>
+:root{--bg:#1d49cf;--deep:#1335a0;--ink:#fff;--sun:#ffd32e;--night:#10183f;--light:#eef3ff;--dark:#7c9df0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;color-scheme:dark;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:22px;line-height:1.15;font-weight:900}
+[hidden]{display:none!important}
+button{font:700 16px/1.2 Rubik,system-ui,sans-serif;min-height:46px;padding:10px 16px;border:0;border-radius:12px;background:var(--bg);color:#fff;cursor:pointer}
+button.go{background:var(--sun);color:var(--night)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+input{font:500 16px Rubik,system-ui,sans-serif;width:100%;min-height:46px;padding:10px 12px;border:2px solid #fff;border-radius:12px;background:#fff;color:var(--night)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:10px;padding:14px 16px;max-width:1080px;margin:auto}
+header svg{width:44px;height:44px;flex:none}h1{font-size:34px;line-height:1;font-weight:900}
+main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
+@media(min-width:680px){main{grid-template-columns:minmax(0,1.6fr) minmax(250px,1fr);align-items:start}}
+.table{width:100%;max-width:min(100%,calc(100dvh - 190px));min-width:min(100%,300px);justify-self:center}
+.who{display:flex;align-items:center;gap:8px;min-height:42px;font-weight:700}
+.who i{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #fff}.who i.w{background:#fff}.who i.b{background:var(--night)}
+.who .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who.turn .n{background:var(--sun);color:var(--night);border-radius:8px;padding:2px 10px}
+.took{display:flex;margin-left:auto;align-items:center;font-size:14px}.took svg{width:20px;height:20px;margin-left:-7px}.took b{margin-left:5px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:6px solid var(--night);border-radius:14px;overflow:hidden;background:var(--night);touch-action:none;user-select:none;-webkit-user-select:none}
+#board button{position:relative;min-height:0;padding:0;border-radius:0;background:var(--light);color:#38509c;display:block;aspect-ratio:1;touch-action:none}
+#board button.d{background:var(--dark);color:#10183f}
+#board button:focus-visible{outline-offset:-4px;outline-color:var(--night)}
+#board .last{background:#ffe88a}#board .d.last{background:#e9c33a}
+#board .sel{background:var(--sun)!important}
+#board .tip{background:#59d98c!important}
+#board .chk{background:#ff5a4f!important}
+#board .to::after{content:"";position:absolute;inset:35%;border-radius:50%;background:#10183f66}
+#board .to.full::after{inset:4%;background:none;border:5px solid #10183f77}
+#board svg{position:absolute;inset:3%;width:94%;height:94%;pointer-events:none}
+#board .lift svg{opacity:.25}
+#board small{position:absolute;font:700 11px/1 Rubik,sans-serif;pointer-events:none}.rk{left:3px;top:3px}.fl{right:3px;bottom:3px}
+#ghost{position:fixed;pointer-events:none;z-index:9;transform:translate(-50%,-62%)}
+</style>
+<header>
+  <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#ffd32e"/><path d="M11 9h5v4h3.500V9h5v4H28V9h5v10l-4 3.500 1.500 9.500H13.500L15 22.500 11 19z" fill="#10183f"/><path d="M10 34h24v3.500H10z" fill="#10183f"/></svg>
+  <h1>CheckPete</h1>
+</header>
+<main>
+  <div class="table">
+    <div class="who" id="top"><i></i><span class="n"></span><span class="took"></span></div>
+    <div id="board" role="group" aria-label="Chess board"></div>
+    <div class="who" id="bottom"><i></i><span class="n"></span><span class="took"></span></div>
+  </div>
+  <style>
+  aside{background:var(--deep);border-radius:18px;padding:18px;display:grid;gap:14px}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}.btns>*{flex:1 1 auto}
+  fieldset{border:0;margin:0;padding:0;display:flex;gap:6px}legend{padding:0 0 6px;font-weight:500}
+  fieldset label{flex:1;position:relative;cursor:pointer}fieldset input{position:absolute;opacity:0;inset:0;min-height:0;width:100%;height:100%;cursor:pointer}
+  fieldset span{display:grid;place-items:center;min-height:44px;border-radius:12px;background:var(--bg);font-weight:700;font-size:15px}
+  fieldset input:checked+span{background:#fff;color:var(--night)}fieldset input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
+  .stack{display:grid;gap:14px}
+  .elo{display:flex;align-items:baseline;gap:10px}.elo output{font-size:40px;font-weight:900;line-height:1.1;color:var(--sun)}
+  #elo{padding:0;min-height:44px;border:0;background:none;accent-color:var(--sun);cursor:pointer}
+  .tick{display:flex;gap:12px;align-items:center;cursor:pointer}.tick input{width:26px;height:26px;min-height:0;flex:none;accent-color:var(--sun)}.tick b{display:block}
+  #lesson{gap:12px}#lesson h3{margin:0;font-size:15px;font-weight:700;color:var(--sun)}#lesson p{overflow-wrap:anywhere}#lesson .bad{background:#ff5a4f;color:#10183f;border-radius:10px;padding:8px 10px}
+  #log{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:2.4em 1fr 1fr;max-height:210px;overflow-y:auto;font-size:15px;gap:2px 6px}
+  #log span{opacity:.8}#log b{font-weight:500}#log b.now{color:var(--sun);font-weight:700}
+  #say{min-height:1.2em}.note{font-size:14px}
+  .note a{color:#fff}
+  @media(max-width:679px){body.menu aside{order:-1}}
+  </style>
+  <aside>
+    <div id="menu" class="stack">
+      <h2>New game</h2>
+      <fieldset id="modes"><legend>Who are you playing?</legend>
+        <label><input type="radio" name="mode" value="cpu" checked><span>Computer</span></label>
+        <label><input type="radio" name="mode" value="two"><span>Same screen</span></label>
+        <label><input type="radio" name="mode" value="net"><span>Invite</span></label>
+      </fieldset>
+      <div id="levels"><label for="elo">Computer's rating</label>
+        <div class="elo"><output id="eloNum" for="elo">400</output><span id="eloName"></span></div>
+        <input type="range" id="elo" min="400" max="2800" step="50" value="400">
+      </div>
+      <label id="coachRow" class="tick"><input type="checkbox" id="coach"><span><b>Coach mode</b>The computer explains its moves and suggests yours</span></label>
+      <fieldset id="sides"><legend>Your pieces</legend>
+        <label><input type="radio" name="side" value="w" checked><span>White</span></label>
+        <label><input type="radio" name="side" value="b"><span>Black</span></label>
+        <label><input type="radio" name="side" value="r"><span>Random</span></label>
+      </fieldset>
+      <label id="nameRow" hidden>Your nickname (your friend will see it)<input id="nick" maxlength="16" autocomplete="off"></label>
+      <button class="go" id="start">Start game</button>
+      <button id="back" hidden>Back to my game</button>
+      <p class="note">Computer from 1320 up: <a href="lib/stockfish/README.md">Stockfish</a>. Ratings are approximate.</p>
+    </div>
+    <div id="joining" class="stack" hidden>
+      <h2 id="joinTitle"></h2>
+      <label>Your nickname (your friend will see it)<input id="joinNick" maxlength="16" autocomplete="off"></label>
+      <button class="go" id="join">Join game</button>
+    </div>
+    <div id="play" class="stack" hidden>
+      <div aria-live="polite"><h2 id="status"></h2><p id="say"></p></div>
+      <div id="lesson" class="stack" aria-live="polite" hidden>
+        <div id="lYou" hidden><h3>Your last move</h3><p></p></div>
+        <div id="lMe" hidden><h3>What I'm doing</h3><p></p></div>
+        <div id="lTip" hidden><h3>Suggestion</h3><p></p></div>
+        <div class="btns"><button class="go" id="show">Show me the move</button><button id="back1">Take my move back</button></div>
+      </div>
+      <div id="invite" class="stack" hidden>
+        <label>Send this link to your friend<input id="link" readonly></label>
+        <button class="go" id="copy">Copy invite link</button>
+      </div>
+      <div class="btns" id="offer" hidden><button class="go" id="yes">Accept draw</button><button id="no">Keep playing</button></div>
+      <button class="go" id="again" hidden>Re-Pete</button>
+      <ol id="log" aria-label="Moves"></ol>
+      <div class="btns">
+        <button id="undo">Undo</button><button id="flip">Flip board</button>
+        <button id="draw">Offer draw</button><button id="resign">Resign</button><button id="fresh">New game</button>
+      </div>
+    </div>
+  </aside>
+</main>
+<style>
+dialog{border:0;border-radius:18px;background:var(--deep);color:#fff;padding:20px;max-width:min(92vw,400px)}dialog::backdrop{background:#10183fb0}
+dialog h2{margin-bottom:14px}#promo button{background:var(--dark);padding:6px;width:72px;height:72px}#promo svg{width:100%;height:100%}#promo .btns>*{flex:0 0 auto}
+</style>
+<dialog id="promo" aria-labelledby="pt"><h2 id="pt">Swap your pawn for</h2><div class="btns"></div></dialog>
+<dialog id="sure" aria-labelledby="st"><h2 id="st"></h2><div class="btns"><button class="go" value="y"></button><button value="n">Cancel</button></div></dialog>
+<script src="js/engine.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/relay.js"></script>
+<script src="js/net.js"></script>
+<script>
+{
+const { Game, colour, other, name } = window.ChessEngine;
+const $ = i => document.getElementById(i);
+const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }, SIDE = { w: 'White', b: 'Black' };
+const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+// ---- Pieces, drawn for this game ----
+const BASE = '<path d="M21 90v-7q2-7 11-9h36q9 2 11 9v7z"/>';
+const SHAPE = {
+  p: '<path d="M42 44h16q0 18 11 30H31q11-12 11-30z"/><rect x="35" y="41" width="30" height="7" rx="3.500"/><circle cx="50" cy="29" r="14"/>',
+  r: '<path d="M34 40h32l4 34H30z"/><path d="M25 14h13v9h6v-9h12v9h6v-9h13v20l-8 8H33l-8-8z"/>',
+  b: '<path d="M43 52h14q0 13 10 22H33q10-9 10-22z"/><path d="M50 15Q74 34 63 51H37Q26 34 50 15z"/><rect x="33" y="49" width="34" height="7" rx="3.500"/><circle cx="50" cy="13" r="5.500"/><path d="M57 27 48 39" class="l"/>',
+  n: '<path d="M31 74q-1-16 15-27-9 3-15 10l-11-7q3-16 16-25l1-13 11 8q29 5 26 54z"/><circle cx="42" cy="32" r="2.500" class="e"/><path d="M58 28q9 11 8 32" class="l"/>',
+  q: '<path d="m19 30 13 18 5-29 13 25 13-25 5 29 13-18-10 44H29z"/><circle cx="19" cy="28" r="5.500"/><circle cx="37" cy="17" r="5.500"/><circle cx="63" cy="17" r="5.500"/><circle cx="81" cy="28" r="5.500"/><path d="M31 64h38" class="l"/>',
+  k: '<path d="M46 7h8v7h7v8h-7v11h-8V22h-7v-8h7z"/><path d="M50 36q9-10 21-7 15 6 9 23-4 10-11 22H31q-7-12-11-22-6-17 9-23 12-3 21 7z"/><path d="M31 64h38M50 38v18" class="l"/>'
+};
+const pic = p => {
+  const w = colour(p) === 'w', fill = w ? '#fff' : '#1a2355', edge = w ? '#10183f' : '#070b22', line = w ? '#10183f' : '#a9bdff';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="${fill}" stroke="${edge}" stroke-width="4" stroke-linejoin="round">${(SHAPE[p.toLowerCase()] + BASE)
+    .replace(/class="l"/g, `fill="none" stroke="${line}" stroke-linecap="round"`).replace(/class="e"/g, `fill="${line}" stroke="none"`)}</g></svg>`;
+};
+
+// ---- State ----
+let game = new Game(), mode = 'cpu', elo = 400, coach = false, me = 'w', flipped = false, ended = null;
+let playing = false, picked = -1, net = null, match = null, thinkId = 0, menuOpen = true;
+let lesson = {}, looked = null, tip = null; // coach: what is shown, its last look at your position, highlighted move
+
+const over = () => (mode === 'net' ? net && net.result : ended || game.result());
+const myMove = () => {
+  if (!playing || menuOpen || over()) return false;
+  if (mode === 'two') return true;
+  if (mode === 'net') return !!(net.w && net.b) && game.turn === net.you;
+  return game.turn === me;
+};
+const title = c => {
+  if (mode === 'two' || !playing) return SIDE[c];
+  if (mode === 'cpu') return c === me ? 'You' : 'Computer (' + elo + ')';
+  const p = net[c];
+  return !p ? 'Waiting for your friend' : p.name + (c === net.you ? ' (you)' : p.here ? '' : ' (away)');
+};
+
+// ---- Board ----
+const cells = [...Array(64).keys()].map(() => { const b = document.createElement('button'); b.type = 'button'; $('board').append(b); return b; });
+const at = i => (flipped ? 63 - i : i);
+function drawBoard() {
+  const s = game.s, last = game.log[game.log.length - 1], aims = picked < 0 ? [] : game.legal().filter(m => m.a === picked), chk = game.check() ? s.k[s.t] : -1;
+  cells.forEach((el, i) => {
+    const q = at(i), p = s.b[q], aim = aims.some(m => m.z === q);
+    el.dataset.q = q;
+    el.className = [((q >> 3) + q) & 1 ? 'd' : '', last && (last.m.a === q || last.m.z === q) ? 'last' : '', q === picked ? 'sel' : '', q === chk ? 'chk' : '', aim ? 'to' : '', aim && p ? 'full' : '', tip && (q === tip.a || q === tip.z) ? 'tip' : ''].join(' ');
+    el.innerHTML = (p ? pic(p) : '') + (i % 8 ? '' : `<small class="rk">${name(q)[1]}</small>`) + (i < 56 ? '' : `<small class="fl">${name(q)[0]}</small>`);
+    el.setAttribute('aria-label', name(q) + (p ? ', ' + SIDE[colour(p)] + ' ' + NAMES[p.toLowerCase()] : '') + (aim ? ', can move here' : ''));
+  });
+}
+function drawWho(el, c) {
+  const took = game.log.map(l => l.captured).filter(p => p && colour(p) !== c).sort((a, b) => WORTH[b.toLowerCase()] - WORTH[a.toLowerCase()]);
+  const sum = k => game.s.b.reduce((n, p) => n + (p && colour(p) === k ? WORTH[p.toLowerCase()] || 0 : 0), 0), lead = sum(c) - sum(other(c));
+  el.className = 'who' + (playing && !over() && game.turn === c ? ' turn' : '');
+  el.children[0].className = c;
+  el.children[1].textContent = title(c);
+  el.children[2].innerHTML = took.map(pic).join('') + (lead > 0 ? `<b>+${lead}</b>` : '');
+}
+function draw() {
+  drawBoard();
+  drawWho($('top'), flipped ? 'w' : 'b'); drawWho($('bottom'), flipped ? 'b' : 'w');
+  const isNet = mode === 'net', wait = isNet && playing && !(net.w && net.b), teach = mode === 'cpu' && coach && playing, r = playing && over();
+  document.body.className = menuOpen || wait ? 'menu' : '';
+  $('play').hidden = menuOpen; $('menu').hidden = !menuOpen || !$('joining').hidden;
+  $('back').hidden = !playing;
+  $('invite').hidden = !wait || !net.host;
+  $('lesson').hidden = !teach || !Object.keys(lesson).length;
+  for (const [id, k] of [['lYou', 'you'], ['lMe', 'me'], ['lTip', 'tip']]) {
+    $(id).hidden = !lesson[k];
+    const t = lesson[k] || ''; if ($(id).lastElementChild.textContent !== t) $(id).lastElementChild.textContent = t;
+  }
+  $('lYou').lastElementChild.className = lesson.grade === 'bad' ? 'bad' : '';
+  $('show').hidden = !!r || !lesson.tip || !!tip || !looked; $('back1').hidden = lesson.grade !== 'bad' || !!r;
+  $('offer').hidden = !(isNet && playing && !r && net.draw && net.draw !== net.you);
+  $('again').hidden = !r; $('again').disabled = isNet && playing && !!net.again[net.you];
+  $('undo').hidden = isNet; $('undo').disabled = !game.log.length || (mode === 'cpu' && game.log.length === 1 && me === 'b');
+  $('draw').hidden = !isNet || !!r || wait; $('draw').disabled = isNet && playing && !!net.draw;
+  $('resign').hidden = !!r || wait;
+  $('log').innerHTML = game.log.map((l, i) => (i % 2 ? '' : `<span>${i / 2 + 1}.</span>`) + `<b${i === game.log.length - 1 ? ' class="now"' : ''}>${l.san}</b>`).join('');
+  $('log').scrollTop = 1e6;
+  let head, line = '';
+  if (r) {
+    const mine = mode === 'cpu' ? me : isNet ? net.you : null;
+    head = !r.winner ? "It's a draw" : r.reason === 'checkmate' ? 'CheckPete!' : SIDE[r.winner] + ' wins';
+    line = r.winner ? (mine ? (r.winner === mine ? 'You win by ' : 'You lost by ') : SIDE[r.winner] + ' wins by ') + r.reason + '.' : 'Reason: ' + r.reason + '.';
+    if (isNet && net.again[other(net.you)]) line += ' Your friend wants a rematch.';
+    else if (isNet && net.again[net.you]) line += ' Waiting for your friend to accept the rematch.';
+  } else if (wait && net.full) { head = 'This game already has two players'; }
+  else if (wait && !net.host) { head = 'Connecting to your friend'; line = 'If nothing happens, ask them to open their game.'; }
+  else if (wait) { head = 'Invite your friend'; line = 'Keep this page open. The game starts when they join.'; }
+  else {
+    head = mode === 'two' ? SIDE[game.turn] + ' to move' : myMove() || (isNet && playing && game.turn === net.you) ? 'Your move' : title(game.turn).replace(' (away)', '') + (mode === 'cpu' ? ' is thinking' : ' to move');
+    if (game.check()) line = 'Check!';
+    if (isNet && playing && !net[other(net.you)].here) line += " Your friend is away. They'll get your move when you're both here.";
+    if (isNet && playing && net.draw === net.you) line += ' You offered a draw.';
+    if (isNet && playing && net.draw === other(net.you)) line += ' Your friend offers a draw.';
+  }
+  if ($('status').textContent !== head) $('status').textContent = head;
+  if ($('say').textContent !== line) $('say').textContent = line;
+}
+const problem = t => { $('say').textContent = t; };
+
+// ---- Making moves ----
+async function tryMove(a, z) {
+  const options = game.legal().filter(m => m.a === a && m.z === z);
+  if (!options.length) return false;
+  let p = options[0].p;
+  if (p) { p = await choosePromo(); if (!p || !myMove()) { picked = -1; draw(); return true; } }
+  const text = name(a) + name(z) + p;
+  if (!game.play(text)) return true;
+  picked = -1;
+  tip = null;
+  if (mode === 'net') { const bad = match.act({ type: 'move', move: text }); if (bad) { sync(); draw(); problem(bad); return true; } }
+  else { store(); computer(); }
+  draw();
+  return true;
+}
+function choosePromo() {
+  const d = $('promo'), box = d.querySelector('.btns'), w = game.turn === 'w';
+  return new Promise(done => {
+    let got = '';
+    box.innerHTML = [...'qrbn'].map(k => `<button value="${k}" aria-label="${NAMES[k]}">${pic(w ? k.toUpperCase() : k)}</button>`).join('');
+    box.onclick = e => { const b = e.target.closest('button'); if (b) { got = b.value; d.close(); } };
+    d.onclose = () => done(got);
+    d.showModal();
+  });
+}
+function ask(question, yes) {
+  const d = $('sure');
+  $('st').textContent = question; d.querySelector('.go').textContent = yes;
+  return new Promise(done => {
+    let got = false;
+    d.querySelector('.btns').onclick = e => { const b = e.target.closest('button'); if (b) { got = b.value === 'y'; d.close(); } };
+    d.onclose = () => done(got);
+    d.showModal();
+  });
+}
+
+// Tap a piece then a square, or drag it. Keyboard uses the click handler.
+const mine = q => { const p = game.s.b[q]; return !!p && colour(p) === game.turn; };
+let drag = null, ignoreClick = false;
+function choose(q) {
+  if (!myMove()) return;
+  if (picked >= 0 && game.legal().some(m => m.a === picked && m.z === q)) { tryMove(picked, q); return; }
+  picked = mine(q) && picked !== q ? q : -1;
+  drawBoard();
+}
+$('board').addEventListener('click', e => {
+  if (ignoreClick) { ignoreClick = false; return; }
+  const b = e.target.closest('button'); if (b) choose(+b.dataset.q);
+});
+$('board').addEventListener('pointerdown', e => {
+  ignoreClick = false;
+  const b = e.target.closest('button');
+  if (!b || e.button || !myMove() || !mine(+b.dataset.q)) return;
+  b.releasePointerCapture?.(e.pointerId);
+  drag = { id: e.pointerId, q: +b.dataset.q, x: e.clientX, y: e.clientY, size: b.clientWidth, ghost: null };
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    const g = document.createElement('div');
+    g.id = 'ghost'; g.innerHTML = pic(game.s.b[drag.q]); g.style.width = g.style.height = drag.size * 1.35 + 'px';
+    document.body.append(g); drag.ghost = g;
+    picked = drag.q; drawBoard();
+    cells.find(c => +c.dataset.q === drag.q).classList.add('lift');
+  }
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+});
+const drop = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (!d.ghost) return;
+  d.ghost.remove();
+  ignoreClick = true; setTimeout(() => { ignoreClick = false; }, 60);
+  const hit = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('#board button');
+  if (hit && myMove() && game.legal().some(m => m.a === d.q && m.z === +hit.dataset.q)) tryMove(d.q, +hit.dataset.q);
+  else { picked = -1; drawBoard(); }
+};
+addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+
+// ---- Computer ----
+const stopThinking = () => { thinkId++; Brain.drop(); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function computer() {
+  stopThinking();
+  const id = thinkId, on = () => id === thinkId && playing && mode === 'cpu' && !over();
+  if (!on()) return;
+  const before = game.moves;
+  if (game.turn !== me) {
+    const began = Date.now();
+    if (coach && before.length) await review(before, on);
+    if (!on()) return;
+    const move = await Brain.move(before, elo);
+    if (!on()) return;
+    await wait(500 - (Date.now() - began));
+    if (!on()) return;
+    if (drag?.ghost) drag.ghost.remove();
+    drag = null; picked = -1;
+    if (!game.play(move)) return;
+    if (coach) {
+      const f = Coach.study(before, move, 'my', 'your');
+      lesson.me = 'I played ' + f.san + '. It ' + Coach.sentence(f) + '.';
+    }
+    store(); draw();
+  }
+  if (coach && on()) await suggest(on);
+}
+// The coach's view of the move you just made
+async function review(moves, on) {
+  const earlier = moves.slice(0, -1);
+  lesson = {}; draw();
+  let was = looked && looked.at === earlier.join() ? looked : null;
+  if (!was) was = await Brain.study(earlier);
+  if (!was || !on()) return;
+  const now = await Brain.study(moves);
+  if (!now || !on()) return;
+  const j = Coach.judge(earlier, moves[moves.length - 1], was.best, was.cp, -now.cp, now.best);
+  lesson.you = j.text; lesson.grade = j.grade;
+  draw();
+}
+async function suggest(on) {
+  const moves = game.moves, last = looked;
+  looked = null;
+  const r = await Brain.study(moves);
+  if (!on()) return;
+  if (!r) { if (!Brain.working) { lesson.tip = 'Suggestions could not load. Check your connection and reload the page.'; draw(); } return; }
+  looked = { ...r, at: moves.join() };
+  // Did the computer's own move give something away?
+  const slip = last && lesson.me && Coach.chance(r.cp) - Coach.chance(last.cp) > 0.1 && lesson.grade !== 'bad';
+  lesson.tip = (slip ? 'I think I made a mistake there. ' : '') + Coach.nudge(moves, r.best, r.mate);
+  draw();
+}
+
+// ---- Saving a game on this device ----
+const snapshot = () => (playing && mode !== 'net' ? { mode, elo, coach, me, flipped, ended, moves: game.moves } : null);
+function store() { try { localStorage.setItem('checkpete', JSON.stringify(snapshot())); } catch {} }
+function restore(d) {
+  if (!d || !Array.isArray(d.moves) || !['cpu', 'two'].includes(d.mode)) return false;
+  try { game = new Game(d.moves); } catch { game = new Game(); return false; }
+  ({ mode, me } = d); flipped = !!d.flipped; coach = !!d.coach; elo = Math.min(Brain.MAX, Math.max(Brain.MIN, +d.elo || Brain.MIN)); ended = d.ended || null;
+  playing = true; menuOpen = false;
+  computer();
+  return true;
+}
+
+function begin() {
+  leaveNet(); lesson = {}; looked = tip = null;
+  game = new Game(); ended = null; picked = -1; playing = true; menuOpen = false;
+  flipped = mode === 'cpu' && me === 'b';
+  store(); draw(); computer();
+}
+
+// ---- Online play (js/net.js) ----
+function sync() { game = new Game(net.moves); }
+function enter(m) {
+  stopThinking(); leaveNet();
+  mode = 'net'; match = m; net = m.view(); playing = true; menuOpen = false; ended = null; picked = -1; lesson = {}; tip = null;
+  flipped = net.you === 'b';
+  $('joining').hidden = true;
+  sync();
+  const link = location.origin + location.pathname + '#g-' + net.id;
+  history.replaceState(null, '', link); $('link').value = link;
+  m.onChange = () => {
+    if (m !== match) return;
+    const n = m.view(), turned = n.you !== net.you || n.round !== net.round;
+    net = n;
+    if (turned) flipped = n.you === 'b';
+    if (n.moves.join() !== game.moves.join()) { if (drag?.ghost) drag.ghost.remove(); drag = null; picked = -1; sync(); }
+    draw();
+  };
+  m.open().catch(() => problem('Online play could not start in this browser.'));
+  draw();
+}
+function leaveNet() {
+  if (match) { match.close(); match = net = null; history.replaceState(null, '', location.pathname); }
+}
+
+// ---- Buttons ----
+const pick = n => document.querySelector(`input[name=${n}]:checked`).value;
+const nick = v => { try { if (v === undefined) return localStorage.getItem('checkpete-nick') || ''; localStorage.setItem('checkpete-nick', v); } catch {} return v || ''; };
+const showOptions = () => {
+  const m = pick('mode');
+  $('levels').hidden = m !== 'cpu'; $('coachRow').hidden = m !== 'cpu'; $('sides').hidden = m === 'two'; $('nameRow').hidden = m !== 'net';
+  $('start').textContent = m === 'net' ? 'Create invite' : 'Start game';
+};
+$('modes').onchange = showOptions;
+const BANDS = [[600, 'New to chess'], [900, 'Beginner'], [1200, 'Casual player'], [1500, 'Good club junior'], [1800, 'Club player'], [2000, 'Strong club player'], [2200, 'Expert'], [2400, 'Master'], [9999, 'Grandmaster level']];
+const showElo = () => { const v = +$('elo').value; $('eloNum').textContent = v; $('eloName').textContent = BANDS.find(b => v < b[0])[1]; };
+$('elo').oninput = showElo;
+$('show').onclick = () => {
+  if (!looked || looked.at !== game.moves.join()) return;
+  const q = n => 'abcdefgh'.indexOf(n[0]) + (8 - n[1]) * 8, f = Coach.study(game.moves, looked.best, 'your', 'my');
+  tip = { a: q(looked.best), z: q(looked.best.slice(2)) };
+  lesson.tip = 'Try ' + f.san + '. It ' + Coach.sentence(f) + '.';
+  draw();
+};
+$('back1').onclick = () => $('undo').click();
+$('start').onclick = async () => {
+  const m = pick('mode'), side = pick('side');
+  if (playing && !over() && game.log.length && !(await ask('Leave the game you are playing?', 'Start a new one'))) return;
+  if (m === 'net') {
+    nick($('nick').value.trim());
+    enter(Match.create($('nick').value, side));
+    return;
+  }
+  mode = m; elo = +$('elo').value; coach = $('coach').checked;
+  try { localStorage.setItem('checkpete-set', JSON.stringify({ elo, coach })); } catch {}
+  me = side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
+  begin();
+};
+$('back').onclick = () => { menuOpen = false; draw(); };
+$('fresh').onclick = () => { menuOpen = true; picked = -1; draw(); };
+$('flip').onclick = () => { flipped = !flipped; draw(); store(); };
+$('undo').onclick = () => {
+  stopThinking(); ended = null; picked = -1; lesson = {}; looked = tip = null;
+  game.undo();
+  if (mode === 'cpu' && game.turn !== me) game.undo();
+  store(); draw(); computer();
+};
+$('resign').onclick = async () => {
+  if (!(await ask('Resign this game?', 'Resign')) || over()) return;
+  if (mode === 'net') { const bad = match.act({ type: 'resign' }); if (bad) problem(bad); return; }
+  stopThinking();
+  ended = { winner: other(mode === 'cpu' ? me : game.turn), reason: 'resignation' };
+  picked = -1; store(); draw();
+};
+const send = type => () => { const bad = match.act({ type }); if (bad) problem(bad); };
+$('draw').onclick = $('yes').onclick = send('draw');
+$('no').onclick = send('nodraw');
+$('again').onclick = () => { if (mode === 'net') return send('again')(); if (mode === 'cpu') me = other(me); begin(); };
+$('copy').onclick = async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText($('link').value); ok = true; }
+  catch { $('link').select(); ok = document.execCommand('copy'); } // plain http has no clipboard API
+  $('copy').textContent = ok ? 'Copied' : 'Press and hold the link to copy';
+  setTimeout(() => { $('copy').textContent = 'Copy invite link'; }, 2500);
+};
+$('join').onclick = () => {
+  nick($('joinNick').value.trim());
+  enter(Match.join(invited(), $('joinNick').value));
+};
+const invited = () => (location.hash.match(/^#g-([\w-]{16})$/) || [])[1];
+
+function start(data) {
+  $('nick').value = $('joinNick').value = nick();
+  let saved = data && data.moves ? data : null, set = null;
+  try { saved = saved || JSON.parse(localStorage.getItem('checkpete')); set = JSON.parse(localStorage.getItem('checkpete-set')); } catch {}
+  if (set) { $('elo').value = set.elo; $('coach').checked = !!set.coach; }
+  showElo(); showOptions();
+  const code = invited(), mine = code && Match.saved(code);
+  if (mine) return enter(new Match(mine));
+  if (code) { $('joinTitle').textContent = "You're invited to a game of chess"; $('joining').hidden = false; }
+  else restore(saved);
+  draw();
+}
+addEventListener('hashchange', () => { if (invited() && invited() !== net?.id) location.reload(); });
+start();
+}
+</script>
+</body>
+</html>
