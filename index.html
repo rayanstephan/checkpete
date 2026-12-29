@@ -89,7 +89,6 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
   #talk{max-height:190px;overflow-y:auto;display:grid;gap:6px;justify-items:start}#talk:empty{display:none}
   #talk p{background:var(--bg);border-radius:12px;padding:7px 11px;max-width:88%;overflow-wrap:anywhere}#talk .mine{justify-self:end;background:#fff;color:var(--night)}
   #sayit{display:flex;gap:8px}#sayit button{flex:none}#quick button{padding:8px 10px;font-size:14px;min-height:44px}
-  .note a{color:#fff}
   @media(max-width:679px){body.menu aside{order:-1}}
   </style>
   <aside>
@@ -117,7 +116,6 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
       <label id="nameRow" hidden>Your nickname (your friend will see it)<input id="nick" maxlength="16" autocomplete="off"></label>
       <button class="go" id="start">Start game</button>
       <div id="record" class="stack" hidden><h2>Wins and losses</h2><table class="tally"></table><button id="wipe">Clear the tally</button></div>
-      <p class="note"><a href="https://github.com/rayanstephan/checkpete/blob/main/CREDITS.md">Credits</a></p>
     </div>
     <div id="joining" class="stack" hidden>
       <h2 id="joinTitle"></h2>
