@@ -237,7 +237,7 @@ $('board').addEventListener('focusin', () => real && drawBoard()); $('board').ad
 async function loadReal() {
   if (real || wantFlat) return;
   try {
-    const { createBoard } = await import('./js/board3d.js?v=3');
+    const { createBoard } = await import('./js/board3d.js?v=4');
     $('stage').classList.add('three');
     real = await createBoard($('real'), { free: yes => { $('cam').hidden = !yes; }, sound: n => Sound.play(n) });
     drawBoard(); setFlat(wantFlat);

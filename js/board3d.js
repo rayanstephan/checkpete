@@ -47,7 +47,7 @@ export async function createBoard(box, on) {
   const WINDOW = new V(0.95, 1.15, 0.1), lamp = (c, size) => {
     const l = new T.DirectionalLight(c, 1); l.castShadow = true; l.shadow.mapSize.set(size, size);
     Object.assign(l.shadow.camera, { left: -0.5, right: 0.5, top: 0.5, bottom: -0.5, near: 0.2, far: 3 });
-    l.shadow.bias = -0.0003; l.shadow.normalBias = 0.0007; scene.add(l); return l;
+    l.shadow.bias = -0.0003; l.shadow.normalBias = 0.0004; scene.add(l); return l;
   };
   const sun = lamp(0xfff1df, 2048), dome = lamp(0xe9eef6, 1024);
   const LIVE = { sun: 2.7, dome: 0, env: 0.52 }, STILL = { sun: 2.75, dome: 1.75, env: 0.2 };
@@ -62,8 +62,8 @@ float ringsOf(vec3 q, float tight) { // q in metres, grain along y
 vec3 woodOf(vec3 q, vec3 early, vec3 late, float tight, float pores, out float gloss) {
   float r = ringsOf(q, tight), fibre = n3(q * vec3(2600.0, 45.0, 2600.0)) * 0.6 + n3(q * vec3(900.0, 16.0, 900.0)) * 0.4;
   float pore = smoothstep(0.74, 0.9, n3(q * vec3(1500.0, 55.0, 1500.0) + 4.0)) * pores, cloud = n3(q * vec3(45.0, 14.0, 45.0) + 2.0);
-  vec3 c = mix(early, late, r * 0.62 + (fibre - 0.5) * 0.3);
-  c *= 0.86 + 0.26 * cloud; c *= 1.0 - 0.45 * pore;
+  vec3 c = mix(early, late, r * (0.22 + 0.34 * cloud) + 0.14 + (fibre - 0.5) * 0.34);
+  c *= 0.82 + 0.34 * n3(q * vec3(28.0, 5.0, 28.0) + 6.0); c *= 1.0 - 0.45 * pore;
   gloss = 0.05 * fibre + 0.16 * pore + 0.07 * cloud; return c;
 }`;
   function woody(mat, body, seed) {
@@ -130,7 +130,7 @@ vec3 woodOf(vec3 q, vec3 early, vec3 late, float tight, float pores, out float g
   const PIECE = { w: `float gl; vec3 q = vec3(P.x + 0.012 + uSeed.x, P.y + uSeed.y * 3.0, P.z + uSeed.z);
       col = woodOf(q, vec3(0.80, 0.555, 0.285), vec3(0.65, 0.39, 0.165), 330.0, 0.2, gl) * uSeed.w; gGloss = gl;`,
     b: `float gl; vec3 q = vec3(P.x + 0.012 + uSeed.x, P.y + uSeed.y * 3.0, P.z + uSeed.z);
-      col = woodOf(q, vec3(0.062, 0.036, 0.026), vec3(0.021, 0.013, 0.011), 300.0, 0.6, gl) * uSeed.w; gGloss = gl;` };
+      col = woodOf(q, vec3(0.088, 0.047, 0.031), vec3(0.032, 0.018, 0.014), 300.0, 0.6, gl) * uSeed.w; gGloss = gl;` };
   const kinds = {};
   set.scene.updateMatrixWorld(true);
   for (const n of [...set.scene.children]) n.traverse(o => { if (o.isMesh) kinds[n.name] = o.geometry; });
@@ -317,7 +317,7 @@ vec3 woodOf(vec3 q, vec3 early, vec3 late, float tight, float pores, out float g
       #include <colorspace_fragment>
       gl_FragColor.rgb += (h(floor(u * px)) - 0.5) * 0.022;
     }` });
-  function lightUp(L) { sun.intensity = L.sun; dome.intensity = L.dome; dome.visible = true; scene.environmentIntensity = L.env; touch.mat.visible = !L.dome; }
+  function lightUp(L) { sun.intensity = L.sun; dome.intensity = L.dome; dome.visible = true; scene.environmentIntensity = L.env; touch.mat.opacity = L.dome ? 0.42 : 0.6; }
   function draw(target, cam) { renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(target); renderer.render(scene, cam); }
   function print(mixed) { develop.uniforms.mixed.value = mixed; quad.material = develop; renderer.setRenderTarget(null); renderer.render(quad, flatCam); }
   function live() { lightUp(LIVE); sun.position.copy(WINDOW); draw(shot, camera); print(0); }
@@ -529,7 +529,7 @@ function makeHand(model) {
       if (lv.y > 0.0012 && k < 1.9) { nail = Math.max(nail, 1 - soft(0.82, 1.0, k)); rim = Math.max(rim, bell(k - 1.12, 0.2)); moon = Math.max(moon, (1 - soft(0.82, 1, k)) * (1 - soft(-0.9, -0.72, z))); lift += 0.00035 * (1 - soft(0.7, 1, k)) - 0.0003 * bell(k - 1.12, 0.2); }
     }
     dark = Math.max(dark, rim * 0.6);
-    let R = 0.78 + mott, G = 0.6 + mott - red * 0.13, B = 0.505 + mott - red * 0.125;
+    let R = 0.78 + mott, G = 0.6 + mott - red * 0.085, B = 0.505 + mott - red * 0.08;
     R -= dark * 0.14 + blue * 0.02; G -= dark * 0.15 + blue * 0.004; B -= dark * 0.13 - blue * 0.004;
     c.setRGB(R + (0.88 - R) * nail, G + (0.69 + moon * 0.2 - G) * nail, B + (0.63 + moon * 0.2 - B) * nail, T.SRGBColorSpace);
     c.toArray(col, i * 3);
@@ -538,7 +538,7 @@ function makeHand(model) {
   g.deleteAttribute('normal'); g.computeVertexNormals();
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   mesh.material = grain(new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, sheen: 0.18, sheenColor: new T.Color(0xe08a70), sheenRoughness: 0.5, envMapIntensity: 0.9 }),
-    '0.00008 * n3(P * 900.0) + 0.00006 * n3(P * vec3(2100.0, 700.0, 2100.0)) + 0.0002 * n3(P * 160.0)', true);
+    '0.00004 * n3(P * 900.0) + 0.00006 * n3(P * vec3(2100.0, 700.0, 2100.0)) + 0.00012 * n3(P * 160.0)', true);
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
 
   const parentInv = new T.Matrix4(), rot = new T.Matrix4(), e = new T.Euler();
@@ -581,8 +581,8 @@ function makeHand(model) {
     const y = sp.getY(i), a = Math.atan2(sp.getZ(i), sp.getX(i)), k = Math.max(0, Math.min(1, (y - 0.024) / 0.02));
     // Loose cloth bunches up behind the cuff and runs in slanting folds up the arm
     const bunch = Math.exp(-Math.pow((y - 0.05) / 0.045, 2)), wave = y * 150 + Math.sin(a * 2 + 1) * 1.6 + Math.sin(a * 3 + y * 30) * 0.9;
-    const f = 1 + k * (Math.pow(Math.abs(Math.sin(wave * 0.5)), 1.6) * (0.045 + 0.1 * bunch) + Math.sin(a * 3 + y * 46) * 0.035 + Math.sin(a * 5 - y * 75 + 2) * 0.022) + (1 - k) * Math.sin(a * 40) * 0.008;
-    sp.setXYZ(i, sp.getX(i) * f, y, sp.getZ(i) * f * 0.86);
+    const f = 1 + k * (Math.pow(Math.abs(Math.sin(wave * 0.5)), 1.6) * (0.075 + 0.12 * bunch) + Math.sin(a * 3 + y * 46) * 0.035 + Math.sin(a * 5 - y * 75 + 2) * 0.022) + (1 - k) * Math.sin(a * 40) * 0.008;
+    const thin = 1 - 0.13 * k; sp.setXYZ(i, sp.getX(i) * f * thin, y, sp.getZ(i) * f * 0.86 * thin);
   }
   sg.computeVertexNormals();
   const sleeve = new T.Mesh(sg, grain(new T.MeshPhysicalMaterial({ color: 0x18213a, roughness: 1, sheen: 0.35, sheenColor: new T.Color(0x3d4a72), sheenRoughness: 0.8, side: T.DoubleSide, envMapIntensity: 0.6 }),
