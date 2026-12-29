@@ -1,6 +1,6 @@
 # Credits
 
-- **Chess set:** "A Beautiful Game", from the ASWF MaterialX project, model by Moeen Sayed and Mujtaba Sayed, converted to glTF by Ed Mackey. [Source](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, smaller textures, solid pawn tops.
+- **Chess set and board:** made for this game by `tools/pieces.mjs`. The knight's head is from "A Beautiful Game" by Moeen Sayed and Mujtaba Sayed, released by the ASWF MaterialX project, converted to glTF by Ed Mackey. [Source](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: new foot, resized, wood in place of the original stone.
 - **Hand:** generic hand from [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), copyright Amazon, MIT licence. Changed: smoothed, coloured and posed.
 - **Room light:** Poly Haven, CC0, by way of [@pmndrs/assets](https://github.com/pmndrs/assets).
 - **3D library:** [three.js](https://threejs.org), MIT licence, in `lib/three/LICENSE.txt`.

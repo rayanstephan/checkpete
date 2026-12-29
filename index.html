@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>CheckPete</title>
-<meta name="claude:search" content="CheckPete is a standard chess game with full rules, played on a realistic 3D marble board with a hand that moves the pieces. Play against the computer at a chosen rating from 400 to 2800 and keep a tally of wins and losses, with a coach mode that explains moves, or two players on one screen, or a friend online by invite link. Shows legal moves, captured pieces and the move list, with undo, resign and a Re-Pete rematch button.">
+<meta name="claude:search" content="CheckPete is a standard chess game with full rules, played on a realistic 3D wooden board with a hand that moves the pieces. Play against the computer at a chosen rating from 400 to 2800 and keep a tally of wins and losses, with a coach mode that explains moves, or two players on one screen, or a friend online by invite link. Shows legal moves, captured pieces and the move list, with undo, resign and a Re-Pete rematch button.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
 <style>
@@ -222,8 +222,8 @@ function drawBoard() {
     el.setAttribute('aria-label', name(q) + (p ? ', ' + SIDE[colour(p)] + ' ' + NAMES[p.toLowerCase()] : '') + (aim ? ', can move here' : ''));
   });
   const now = game.moves.join(), next = shownMoves !== null && last && !quietMove && now !== shownMoves && game.moves.slice(0, -1).join() === shownMoves;
-  if (!real && next) Sound.play(last.captured ? 'knock' : 'place');
-  if (real) {
+  if ((!real || wantFlat) && next) Sound.play(last.captured ? 'knock' : 'place');
+  if (real && !wantFlat) {
     real.turn(flipped);
     real.sync(s.b, next ? { a: last.m.a, z: last.m.z, capAt: last.captured ? last.u.capAt : -1, castle: last.m.x === 'castle', white: game.log.length % 2 === 1 } : null, {
       last: last ? [last.m.a, last.m.z] : [], sel: picked, chk, tip: tip ? [tip.a, tip.z] : [], to: aims.map(m => [m.z, !!s.b[m.z]]), focus: cells.includes(document.activeElement) && document.activeElement.matches(':focus-visible') ? +document.activeElement.dataset.q : -1
@@ -235,8 +235,9 @@ $('board').addEventListener('focusin', () => real && drawBoard()); $('board').ad
 
 // ---- 3D board: tap or drag a piece, drag anywhere else to move the camera ----
 async function loadReal() {
+  if (real || wantFlat) return;
   try {
-    const { createBoard } = await import('./js/board3d.js');
+    const { createBoard } = await import('./js/board3d.js?v=3');
     $('stage').classList.add('three');
     real = await createBoard($('real'), { free: yes => { $('cam').hidden = !yes; }, sound: n => Sound.play(n) });
     drawBoard(); setFlat(wantFlat);
@@ -244,6 +245,7 @@ async function loadReal() {
 }
 function setFlat(yes) {
   wantFlat = yes;
+  real?.rest(yes); if (!yes && !real) loadReal();
   $('stage').classList.toggle('three', !yes && !!real);
   $('flat').textContent = yes ? '3D board' : 'Flat board';
   if (yes || !real) $('cam').hidden = true;
@@ -681,7 +683,7 @@ function start(data) {
   if (set) { $('elo').value = set.elo; $('coach').checked = !!set.coach; }
   showElo(); showOptions();
   try { const l = JSON.parse(localStorage.getItem('checkpete-look')); if (l) { wantFlat = !!l.flat; Sound.on = l.sound !== false; } } catch {}
-  noise(); loadReal();
+  noise(); setFlat(wantFlat);
   const code = invited(), kept = code && Match.saved(code);
   if (kept) return enter(new Match(kept));
   if (code) { $('joinTitle').textContent = "You're invited to a game of chess"; $('joining').hidden = false; }
