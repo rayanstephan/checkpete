@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>CheckPete</title>
-<meta name="claude:search" content="CheckPete is a standard chess game with full rules, played on a bright cobalt blue board with a yellow rook logo. Play against the computer at a chosen rating from 400 to 2800 and keep a tally of wins and losses, with a coach mode that explains moves, or two players on one screen, or a friend online by invite link. Shows legal moves, captured pieces and the move list, with undo, resign and a Re-Pete rematch button.">
+<meta name="claude:search" content="CheckPete is a standard chess game with full rules, played on a realistic 3D marble board with a hand that moves the pieces. Play against the computer at a chosen rating from 400 to 2800 and keep a tally of wins and losses, with a coach mode that explains moves, or two players on one screen, or a friend online by invite link. Shows legal moves, captured pieces and the move list, with undo, resign and a Re-Pete rematch button.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
 <style>
@@ -43,6 +43,14 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
 #board svg{position:absolute;inset:3%;width:94%;height:94%;pointer-events:none}
 #board .lift svg{opacity:.25}
 #board small{position:absolute;font:700 11px/1 Rubik,sans-serif;pointer-events:none}.rk{left:3px;top:3px}.fl{right:3px;bottom:3px}
+#stage{position:relative}#real{display:none}
+#stage.three #real{display:block;aspect-ratio:1/1.02;border-radius:16px;overflow:hidden;background:#2a1a10}
+#real canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#stage.three #board{position:absolute;inset:0;border:0;opacity:0;pointer-events:none;background:none}
+#stage.three #real{position:relative}#real::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 58%,#0007 100%)}
+#cam{position:absolute;right:10px;top:10px;background:var(--sun);color:var(--night)}
+#toast{position:absolute;left:10px;right:10px;bottom:10px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);background:#fff;color:var(--night);border-radius:14px;padding:10px 14px;overflow-wrap:anywhere;pointer-events:none}
+@media(max-width:679px){#stage.three{margin-inline:-16px}#stage.three #real{border-radius:0;aspect-ratio:1/1.08}}
 #ghost{position:fixed;pointer-events:none;z-index:9;transform:translate(-50%,-62%)}
 </style>
 <header>
@@ -53,7 +61,12 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
 <main>
   <div class="table">
     <div class="who" id="top"><i></i><span class="n"></span><span class="took"></span></div>
-    <div id="board" role="group" aria-label="Chess board"></div>
+    <div id="stage">
+      <div id="real" aria-hidden="true"></div>
+      <div id="board" role="group" aria-label="Chess board"></div>
+      <button id="cam" hidden>Normal view</button>
+      <p id="toast" hidden></p>
+    </div>
     <div class="who" id="bottom"><i></i><span class="n"></span><span class="took"></span></div>
   </div>
   <style>
@@ -73,6 +86,9 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
   #say{min-height:1.2em}.note{font-size:14px}
   .tally{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}.tally th{font-weight:500;text-align:right;padding:3px 0}.tally th:first-child{text-align:left;width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tally td{text-align:right;font-weight:700;padding:3px 0}.tally tbody tr{border-top:1px solid #ffffff33}
+  #talk{max-height:190px;overflow-y:auto;display:grid;gap:6px;justify-items:start}#talk:empty{display:none}
+  #talk p{background:var(--bg);border-radius:12px;padding:7px 11px;max-width:88%;overflow-wrap:anywhere}#talk .mine{justify-self:end;background:#fff;color:var(--night)}
+  #sayit{display:flex;gap:8px}#sayit button{flex:none}#quick button{padding:8px 10px;font-size:14px;min-height:44px}
   .note a{color:#fff}
   @media(max-width:679px){body.menu aside{order:-1}}
   </style>
@@ -88,7 +104,7 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
         <div class="elo"><output id="eloNum" for="elo">400</output><span id="eloName"></span></div>
         <input type="range" id="elo" min="400" max="2800" step="50" value="400">
       </div>
-      <label id="coachRow" class="tick"><input type="checkbox" id="coach"><span><b>Coach mode</b>The computer explains its moves and suggests yours</span></label>
+      <label id="coachRow" class="tick"><input type="checkbox" id="coach"><span><b>Coach mode</b>The computer talks you through its moves and tells you what to play</span></label>
       <fieldset id="sides"><legend>Your pieces</legend>
         <label><input type="radio" name="side" value="w" checked><span>White</span></label>
         <label><input type="radio" name="side" value="b"><span>Black</span></label>
@@ -101,7 +117,7 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
       <label id="nameRow" hidden>Your nickname (your friend will see it)<input id="nick" maxlength="16" autocomplete="off"></label>
       <button class="go" id="start">Start game</button>
       <div id="record" class="stack" hidden><h2>Wins and losses</h2><table class="tally"></table><button id="wipe">Clear the tally</button></div>
-      <p class="note">Computer from 1320 up: <a href="lib/stockfish/README.md">Stockfish</a>. Ratings are approximate.</p>
+      <p class="note"><a href="https://github.com/rayanstephan/checkpete/blob/main/CREDITS.md">Credits</a></p>
     </div>
     <div id="joining" class="stack" hidden>
       <h2 id="joinTitle"></h2>
@@ -114,7 +130,7 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
         <div id="lYou" hidden><h3>Your last move</h3><p></p></div>
         <div id="lMe" hidden><h3>What I'm doing</h3><p></p></div>
         <div id="lTip" hidden><h3>Suggestion</h3><p></p></div>
-        <div class="btns"><button class="go" id="show">Show me the move</button><button id="back1">Take my move back</button></div>
+        <div class="btns"><button id="back1">Take my move back</button></div>
       </div>
       <div id="invite" class="stack" hidden>
         <label>Send this link to your friend<input id="link" readonly></label>
@@ -122,10 +138,16 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
       </div>
       <div class="btns" id="offer" hidden><button class="go" id="yes">Accept draw</button><button id="no">Keep playing</button></div>
       <button class="go" id="again" hidden>Re-Pete</button>
+      <section id="chat" class="stack" hidden>
+        <div id="talk" role="log" aria-label="Chat"></div>
+        <div id="quick" class="btns"><button>Good move!</button><button>Good luck!</button><button>Good game!</button></div>
+        <form id="sayit"><input id="msg" maxlength="200" autocomplete="off" placeholder="Message" aria-label="Message to your friend"><button class="go">Send</button></form>
+        <button id="mute">Hide chat</button>
+      </section>
       <table class="tally" id="score"></table>
       <ol id="log" aria-label="Moves"></ol>
       <div class="btns">
-        <button id="undo">Undo</button><button id="flip">Flip board</button>
+        <button id="undo">Undo</button><button id="flip">Flip board</button><button id="flat">Flat board</button><button id="noise">Sound off</button>
         <button id="draw">Offer draw</button><button id="resign">Resign</button><button id="fresh">Main menu</button>
       </div>
     </div>
@@ -142,6 +164,7 @@ dialog h2{margin-bottom:14px}#promo button{background:var(--dark);padding:6px;wi
 <script src="js/brain.js"></script>
 <script src="js/relay.js"></script>
 <script src="js/net.js"></script>
+<script src="js/sound.js"></script>
 <script>
 {
 const { Game, colour, other, name } = window.ChessEngine;
@@ -188,6 +211,7 @@ const title = c => {
 // ---- Board ----
 const cells = [...Array(64).keys()].map(() => { const b = document.createElement('button'); b.type = 'button'; $('board').append(b); return b; });
 const at = i => (flipped ? 63 - i : i);
+let real = null, wantFlat = false, shownMoves = null, quietMove = false; // the 3D board
 function drawBoard() {
   const s = game.s, last = game.log[game.log.length - 1], aims = picked < 0 ? [] : game.legal().filter(m => m.a === picked), chk = game.check() ? s.k[s.t] : -1;
   cells.forEach((el, i) => {
@@ -197,7 +221,65 @@ function drawBoard() {
     el.innerHTML = (p ? pic(p) : '') + (i % 8 ? '' : `<small class="rk">${name(q)[1]}</small>`) + (i < 56 ? '' : `<small class="fl">${name(q)[0]}</small>`);
     el.setAttribute('aria-label', name(q) + (p ? ', ' + SIDE[colour(p)] + ' ' + NAMES[p.toLowerCase()] : '') + (aim ? ', can move here' : ''));
   });
+  const now = game.moves.join(), next = shownMoves !== null && last && !quietMove && now !== shownMoves && game.moves.slice(0, -1).join() === shownMoves;
+  if (!real && next) Sound.play(last.captured ? 'knock' : 'place');
+  if (real) {
+    real.turn(flipped);
+    real.sync(s.b, next ? { a: last.m.a, z: last.m.z, capAt: last.captured ? last.u.capAt : -1, castle: last.m.x === 'castle', white: game.log.length % 2 === 1 } : null, {
+      last: last ? [last.m.a, last.m.z] : [], sel: picked, chk, tip: tip ? [tip.a, tip.z] : [], to: aims.map(m => [m.z, !!s.b[m.z]]), focus: cells.includes(document.activeElement) && document.activeElement.matches(':focus-visible') ? +document.activeElement.dataset.q : -1
+    });
+  }
+  shownMoves = now; quietMove = false;
 }
+$('board').addEventListener('focusin', () => real && drawBoard()); $('board').addEventListener('focusout', () => real && setTimeout(drawBoard));
+
+// ---- 3D board: tap or drag a piece, drag anywhere else to move the camera ----
+async function loadReal() {
+  try {
+    const { createBoard } = await import('./js/board3d.js');
+    $('stage').classList.add('three');
+    real = await createBoard($('real'), { free: yes => { $('cam').hidden = !yes; }, sound: n => Sound.play(n) });
+    drawBoard(); setFlat(wantFlat);
+  } catch (e) { console.warn('3D board not available:', e); real = null; $('stage').classList.remove('three'); $('flat').hidden = true; }
+}
+function setFlat(yes) {
+  wantFlat = yes;
+  $('stage').classList.toggle('three', !yes && !!real);
+  $('flat').textContent = yes ? '3D board' : 'Flat board';
+  if (yes || !real) $('cam').hidden = true;
+}
+const target = (e, from) => { // a tall piece can stand in front of the square behind it
+  const { piece, square } = real.pick(e.clientX, e.clientY), can = q => q >= 0 && game.legal().some(m => m.a === from && m.z === q), moves = q => game.legal().some(m => m.a === q);
+  return from >= 0 && can(square) ? square : from >= 0 && can(piece) ? piece : piece >= 0 && mine(piece) && (moves(piece) || !(square >= 0 && mine(square) && moves(square))) ? piece : square;
+};
+let hold3 = null;
+$('real').addEventListener('pointerdown', e => {
+  if (hold3 || !e.isPrimary) { if (hold3?.up) real.drop(-1); hold3 = null; real?.hold(false); return; }
+  if (e.button) return;
+  if (myMove()) real.snap();
+  const q = target(e, picked);
+  hold3 = { q, x: e.clientX, y: e.clientY, piece: myMove() && mine(q), up: false, id: e.pointerId };
+  real.hold(hold3.piece);
+}, true);
+addEventListener('pointermove', e => {
+  if (!hold3 || e.pointerId !== hold3.id) return;
+  if (!hold3.moved && Math.hypot(e.clientX - hold3.x, e.clientY - hold3.y) < 8) return;
+  hold3.moved = true;
+  if (!hold3.piece) return;
+  if (!hold3.up) { if (!myMove() || !real.lift(hold3.q)) return; hold3.up = true; picked = hold3.q; drawBoard(); }
+  hold3.over = real.drag(e.clientX, e.clientY);
+});
+const drop3 = async e => {
+  if (!hold3 || e.pointerId !== hold3.id) return;
+  const h = hold3; hold3 = null; real.hold(false);
+  if (h.up) {
+    const ok = e.type === 'pointerup' && myMove() && game.legal().some(m => m.a === h.q && m.z === h.over);
+    real.drop(ok ? h.over : -1);
+    if (ok) { quietMove = true; tryMove(h.q, h.over); } else { picked = -1; drawBoard(); }
+  } else if (!h.moved && e.type === 'pointerup' && h.q >= 0) choose(h.q);
+};
+addEventListener('pointerup', drop3); addEventListener('pointercancel', drop3);
+
 function drawWho(el, c) {
   const took = game.log.map(l => l.captured).filter(p => p && colour(p) !== c).sort((a, b) => WORTH[b.toLowerCase()] - WORTH[a.toLowerCase()]);
   const sum = k => game.s.b.reduce((n, p) => n + (p && colour(p) === k ? WORTH[p.toLowerCase()] || 0 : 0), 0), lead = sum(c) - sum(other(c));
@@ -251,7 +333,7 @@ function drawTally() {
 }
 
 function draw() {
-  count(); drawTally();
+  count(); drawTally(); drawChat();
   drawBoard();
   drawWho($('top'), flipped ? 'w' : 'b'); drawWho($('bottom'), flipped ? 'b' : 'w');
   const isNet = mode === 'net', wait = isNet && playing && !(net.w && net.b), teach = mode === 'cpu' && coach && playing, r = playing && over();
@@ -265,7 +347,7 @@ function draw() {
     const t = lesson[k] || ''; if ($(id).lastElementChild.textContent !== t) $(id).lastElementChild.textContent = t;
   }
   $('lYou').lastElementChild.className = lesson.grade === 'bad' ? 'bad' : '';
-  $('show').hidden = !!r || !lesson.tip || !!tip || !looked; $('back1').hidden = lesson.grade !== 'bad' || !!r;
+  $('back1').hidden = lesson.grade !== 'bad' || !!r;
   $('offer').hidden = !(isNet && playing && !r && net.draw && net.draw !== net.you);
   $('again').hidden = !r; $('again').disabled = isNet && playing && !!net.again[net.you];
   $('undo').hidden = isNet || !!r; $('undo').disabled = !game.log.length || (mode === 'cpu' && game.log.length === 1 && me === 'b');
@@ -293,6 +375,27 @@ function draw() {
   if ($('status').textContent !== head) $('status').textContent = head;
   if ($('say').textContent !== line) $('say').textContent = line;
 }
+// ---- Chat, between the two players of an online game ----
+let muted = false, readTo = null, toastTimer = 0;
+function drawChat() {
+  const open = mode === 'net' && playing && !!(net.w && net.b);
+  $('chat').hidden = !open;
+  if (!open) { readTo = null; return; }
+  const all = match.chat(), box = $('talk'), last = all[all.length - 1];
+  for (const id of ['talk', 'quick', 'sayit']) $(id).hidden = muted;
+  $('mute').textContent = muted ? 'Show chat' : 'Hide chat';
+  if (box.childElementCount !== all.length || box.dataset.at !== (last ? last.c + last.t : '')) {
+    box.replaceChildren(...all.map(x => { const p = document.createElement('p'); p.textContent = x.t; if (x.mine) p.className = 'mine'; return p; })); // text, never markup
+    box.dataset.at = last ? last.c + last.t : '';
+    box.scrollTop = 1e6;
+  }
+  const theirs = all.filter(x => !x.mine).pop(), top = theirs ? theirs.c : 0;
+  if (readTo !== null && top > readTo && !muted) {
+    $('toast').textContent = net[other(net.you)].name + ': ' + theirs.t; $('toast').hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+  }
+  readTo = top;
+}
 const problem = t => { $('say').textContent = t; };
 
 // ---- Making moves ----
@@ -304,7 +407,7 @@ async function tryMove(a, z) {
   const text = name(a) + name(z) + p;
   if (!game.play(text)) return true;
   picked = -1;
-  tip = null;
+  tip = null; Sound.hush();
   if (mode === 'net') { const bad = match.act({ type: 'move', move: text }); if (bad) { sync(); draw(); problem(bad); return true; } }
   else { store(); computer(); }
   draw();
@@ -381,6 +484,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function computer() {
   stopThinking();
   const id = thinkId, on = () => id === thinkId && playing && mode === 'cpu' && !over();
+  if (coach && mode === 'cpu' && playing && over()?.reason === 'checkmate' && over().winner === me) Sound.say('Checkmate! Well played.');
   if (!on()) return;
   const before = game.moves;
   if (game.turn !== me) {
@@ -393,10 +497,13 @@ async function computer() {
     if (!on()) return;
     if (drag?.ghost) drag.ghost.remove();
     drag = null; picked = -1;
-    if (!game.play(move)) return;
+    if (real && !wantFlat) await real.idle();
+    if (!on() || !game.play(move)) return;
     if (coach) {
       const f = Coach.study(before, move, 'my', 'your');
       lesson.me = 'I played ' + f.san + '. It ' + Coach.sentence(f) + '.';
+      if (lesson.grade !== 'bad') Sound.say(lesson.me); else Sound.say('I played ' + f.san + '.');
+      if (over()) Sound.say(over().winner ? 'Good game. Want a rematch?' : "It's a draw. Good game.");
     }
     store(); draw();
   }
@@ -413,6 +520,7 @@ async function review(moves, on) {
   if (!now || !on()) return;
   const j = Coach.judge(earlier, moves[moves.length - 1], was.best, was.cp, -now.cp, now.best);
   lesson.you = j.text; lesson.grade = j.grade;
+  Sound.say(j.grade === 'bad' ? j.text : j.text.split('. ')[0] + '.');
   draw();
 }
 async function suggest(on) {
@@ -424,7 +532,10 @@ async function suggest(on) {
   looked = { ...r, at: moves.join() };
   // Did the computer's own move give something away?
   const slip = last && lesson.me && Coach.chance(r.cp) - Coach.chance(last.cp) > 0.1 && lesson.grade !== 'bad';
-  lesson.tip = (slip ? 'I think I made a mistake there. ' : '') + Coach.nudge(moves, r.best, r.mate);
+  lesson.tip = (slip ? 'I think I made a mistake there. ' : '') + Coach.advise(moves, r.best, r.mate);
+  const q = n => 'abcdefgh'.indexOf(n[0]) + (8 - n[1]) * 8;
+  tip = { a: q(r.best), z: q(r.best.slice(2)) };
+  Sound.say(lesson.tip);
   draw();
 }
 
@@ -443,6 +554,7 @@ function restore(d) {
 }
 
 function begin() {
+  Sound.hush(); if (mode === 'cpu' && coach) Sound.say("I'm your coach. I'll tell you what I'm doing and what to play.");
   leaveNet(); lesson = {}; looked = tip = null;
   game = new Game(); ended = null; counted = false; picked = -1; playing = true; menuOpen = false;
   flipped = mode === 'cpu' && me === 'b';
@@ -486,13 +598,14 @@ $('modes').onchange = showOptions;
 const BANDS = [[600, 'New to chess'], [900, 'Beginner'], [1200, 'Casual player'], [1500, 'Good club junior'], [1800, 'Club player'], [2000, 'Strong club player'], [2200, 'Expert'], [2400, 'Master'], [9999, 'Grandmaster level']];
 const showElo = () => { const v = +$('elo').value; $('eloNum').textContent = v; $('eloName').textContent = BANDS.find(b => v < b[0])[1]; };
 $('elo').oninput = showElo;
-$('show').onclick = () => {
-  if (!looked || looked.at !== game.moves.join()) return;
-  const q = n => 'abcdefgh'.indexOf(n[0]) + (8 - n[1]) * 8, f = Coach.study(game.moves, looked.best, 'your', 'my');
-  tip = { a: q(looked.best), z: q(looked.best.slice(2)) };
-  lesson.tip = 'Try ' + f.san + '. It ' + Coach.sentence(f) + '.';
-  draw();
-};
+$('cam').onclick = () => real?.normal();
+$('flat').onclick = () => { setFlat(!wantFlat); drawBoard(); prefs(); };
+$('noise').onclick = () => { Sound.on = !Sound.on; noise(); prefs(); };
+const noise = () => { $('noise').textContent = Sound.on ? 'Sound off' : 'Sound on'; };
+const prefs = () => { try { localStorage.setItem('checkpete-look', JSON.stringify({ flat: wantFlat, sound: Sound.on })); } catch {} };
+$('sayit').onsubmit = e => { e.preventDefault(); if (match) match.say($('msg').value); $('msg').value = ''; };
+$('quick').onclick = e => { const b = e.target.closest('button'); if (b && match) match.say(b.textContent); };
+$('mute').onclick = () => { muted = !muted; $('toast').hidden = true; drawChat(); };
 $('back1').onclick = () => $('undo').click();
 $('start').onclick = () => {
   const m = pick('mode'), side = pick('side');
@@ -519,7 +632,7 @@ $('exit').onclick = $('fresh').onclick = async () => {
     if (!(await ask('Leave this game? ' + who + ' and it counts as a loss.', 'Resign and leave'))) return;
     if (live()) resign();
   }
-  stopThinking(); leaveNet();
+  stopThinking(); Sound.hush(); leaveNet();
   playing = false; menuOpen = true; picked = -1; ended = null; flipped = false; lesson = {}; looked = tip = null;
   mode = pick('mode'); game = new Game();
   store(); draw(); scrollTo(0, 0);
@@ -531,7 +644,7 @@ $('wipe').onclick = async () => {
 };
 $('flip').onclick = () => { flipped = !flipped; draw(); store(); };
 $('undo').onclick = () => {
-  stopThinking(); ended = null; picked = -1; lesson = {}; looked = tip = null;
+  stopThinking(); Sound.hush(); ended = null; picked = -1; lesson = {}; looked = tip = null;
   game.undo();
   if (mode === 'cpu' && game.turn !== me) game.undo();
   store(); draw(); computer();
@@ -567,8 +680,10 @@ function start(data) {
   try { [$('p1').value, $('p2').value] = JSON.parse(localStorage.getItem('checkpete-pair')); } catch {}
   if (set) { $('elo').value = set.elo; $('coach').checked = !!set.coach; }
   showElo(); showOptions();
-  const code = invited(), mine = code && Match.saved(code);
-  if (mine) return enter(new Match(mine));
+  try { const l = JSON.parse(localStorage.getItem('checkpete-look')); if (l) { wantFlat = !!l.flat; Sound.on = l.sound !== false; } } catch {}
+  noise(); loadReal();
+  const code = invited(), kept = code && Match.saved(code);
+  if (kept) return enter(new Match(kept));
   if (code) { $('joinTitle').textContent = "You're invited to a game of chess"; $('joining').hidden = false; }
   else restore(saved);
   draw();

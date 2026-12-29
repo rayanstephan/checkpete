@@ -12,6 +12,9 @@
     try { const k = 'checkpete-id', v = localStorage.getItem(k) || random(6); localStorage.setItem(k, v); return v; } catch { return random(6); }
   };
   const blank = () => ({ draw: -1, nodraw: -1, resign: false, again: false });
+  // Chat lines: {c: order number, t: text}. Each player keeps their own and sends them with the game.
+  const line = t => String(t || '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 200);
+  const lines = a => (Array.isArray(a) ? a.slice(-40).filter(x => x && Number.isInteger(x.c) && line(x.t)).map(x => ({ c: x.c, t: line(x.t) })) : []);
   const whole = v => (Number.isInteger(v) ? v : -1);
 
   class Match {
@@ -45,7 +48,7 @@
     }
     send() {
       const d = this.d;
-      this.line?.send(-1, { from: d.id, to: d.friend, first: d.first, round: d.round, moves: d.moves, n: d.n, me: d.mine });
+      this.line?.send(-1, { from: d.id, to: d.friend, first: d.first, round: d.round, moves: d.moves, n: d.n, me: d.mine, chat: d.said || [] });
     }
     changed() { this.d.n++; this.save(); this.send(); this.onChange(); }
 
@@ -88,6 +91,7 @@
       if (news) {
         const his = { name: clean(m.me.name), draw: whole(m.me.draw), nodraw: whole(m.me.nodraw), resign: m.me.resign === true, again: m.me.again === true };
         if (!d.his) d.his = { name: his.name, ...blank() };
+        d.heardSaid = lines(m.chat);
         if (m.round === d.round + 1 && d.mine.again && this.result()) this.rematch();
         if (m.round === d.round) {
           d.heardN = m.n;
@@ -108,6 +112,13 @@
       if (news || !wasHere) this.onChange();
     }
     rematch() { const d = this.d; d.round++; d.moves = []; Object.assign(d.mine, blank()); Object.assign(d.his, blank()); }
+
+    chat() { return [...lines(this.d.said).map(x => ({ ...x, mine: true })), ...lines(this.d.heardSaid)].sort((a, b) => a.c - b.c); }
+    say(text) {
+      const t = line(text), all = this.chat(); if (!t) return;
+      this.d.said = [...(this.d.said || []), { c: all.length ? all[all.length - 1].c + 1 : 1, t }].slice(-40);
+      this.changed();
+    }
 
     // Returns a reason if refused
     act(a) {

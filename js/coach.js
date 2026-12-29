@@ -99,21 +99,11 @@
 
   const sentence = f => list(f.did.slice(0, 3));
 
-  // A nudge towards the best move without giving it away
-  function nudge(moves, best, mate) {
-    const f = study(moves, best, 'your', 'my'), g = new Game(moves);
+  // What to play next, said plainly
+  function advise(moves, best, mate) {
+    const f = study(moves, best, 'your', 'my');
     if (!f) return '';
-    const piece = `your ${f.piece} on ${name(f.from)}`;
-    if (f.mate) return 'You have checkmate in one move. Can you find it?';
-    if (mate > 1 && mate < 6) return `You can force checkmate in ${mate} moves. Start with ${piece}.`;
-    if (g.check()) return `You're in check. Look at ${piece}.`;
-    if (f.wins > 0) return `You can win material with a capture. Look at ${piece}.`;
-    if (f.forks) return `One move attacks two of my pieces at once. Look at ${piece}.`;
-    if (f.threat) return `You can threaten checkmate. Look at ${piece}.`;
-    if (f.savesSelf) return `Careful, ${piece} is in danger.`;
-    if (/O-O/.test(f.san)) return 'Think about keeping your king safe.';
-    if (f.fresh?.length) return `You can attack something of mine. Look at ${piece}.`;
-    return `Look at ${piece}. Where would it be more useful?`;
+    return `Play ${f.san}. It ${sentence(f)}.` + (!f.mate && mate > 1 && mate < 6 ? ` You can force checkmate in ${mate} moves.` : '');
   }
 
   // Chance of winning from a score in hundredths of a pawn, 0 to 1
@@ -130,6 +120,6 @@
     return { grade: 'bad', text: `${drop < 0.2 ? 'That was a mistake' : 'That was a big mistake'}. ${a ? `Now ${a.san} ${sentence(a)}. ` : ''}${better}` };
   }
 
-  const api = { study, sentence, nudge, judge, chance, gain, mateIn1 };
+  const api = { study, sentence, advise, judge, chance, gain, mateIn1 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else self.Coach = api;
 })();

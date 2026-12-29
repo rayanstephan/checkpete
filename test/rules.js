@@ -56,7 +56,7 @@ for (let n = 0; n < 60; n++) {
   const g = new Game();
   while (!g.result() && g.log.length < 120) {
     const l = g.legal(), m = l[Math.random() * l.length | 0], t = 'abcdefgh'[m.a & 7] + (8 - (m.a >> 3)) + 'abcdefgh'[m.z & 7] + (8 - (m.z >> 3)) + m.p;
-    assert.ok(Coach.sentence(Coach.study(g.moves, t, 'my', 'your')) && !/undefined|NaN/.test(Coach.nudge(g.moves, t, 0)));
+    assert.ok(Coach.sentence(Coach.study(g.moves, t, 'my', 'your')) && !/undefined|NaN/.test(Coach.advise(g.moves, t, 0)));
     g.play(t);
   }
 }
