@@ -21,7 +21,8 @@ k = Kokoro.from_session(rt.InferenceSession(timed, opt, providers=["CPUExecution
 lang, style = "en-gb" if voice[0] == "b" else "en-us", k.get_voice_style(voice)
 LETTER = dict(a="ay", b="bee", c="see", d="dee", e="ee", f="eff", g="gee", h="aitch"); DIGIT = " one two three four five six seven eight".split(" ")
 aloud = lambda t: re.sub(r"\b([a-h])([1-8])\b", lambda m: LETTER[m[1]] + " " + DIGIT[int(m[2])], t)
-ph = lambda t: k.tokenizer.phonemize(aloud(t), lang).strip()
+# "your" said in full: the short form comes out as "the"
+ph = lambda t: k.tokenizer.phonemize(aloud(t), lang).strip().replace("jʊɹ", "jˌɔːɹ")
 def speak(first, second=""):  # returns the sound, and where the second part starts
     a = ph(first); s = a + (" " + ph(second) if second else ""); tok = k.tokenizer.tokenize(s)
     audio, dur = k._infer(tok, k._style_for(style, len(tok)), 0.97); edge = np.concatenate([[0], np.cumsum(dur)]) * (len(audio) / dur.sum()); n = len(k.tokenizer.tokenize(a))

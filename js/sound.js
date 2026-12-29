@@ -26,7 +26,7 @@
   // ---- The coach's voice ----
   const clips = new Map(); // name -> promise of {buf, from, len}, or null if it can't be had
   function clip(n) {
-    if (!clips.has(n)) clips.set(n, fetch('sounds/coach/' + n + '.mp3').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
+    if (!clips.has(n)) clips.set(n, fetch('sounds/coach/' + n + '.mp3?v=2').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
       .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then(buf => {
         // MP3 adds a little silence at both ends: find where the voice really is
         const d = buf.getChannelData(0); let a = 0, z = d.length - 1;
