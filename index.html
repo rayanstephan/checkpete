@@ -44,13 +44,16 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
 #board .lift svg{opacity:.25}
 #board small{position:absolute;font:700 11px/1 Rubik,sans-serif;pointer-events:none}.rk{left:3px;top:3px}.fl{right:3px;bottom:3px}
 #stage{position:relative}#real{display:none}
-#stage.three #real{display:block;aspect-ratio:1/1.02;border-radius:16px;overflow:hidden;background:#2a1a10}
+#stage.three #real{display:block;aspect-ratio:1/.84;border-radius:16px;overflow:hidden;background:#2a1a10}
 #real canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #stage.three #board{position:absolute;inset:0;border:0;opacity:0;pointer-events:none;background:none}
 #stage.three #real{position:relative}#real::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 58%,#0007 100%)}
+#flatRow{display:flex;align-items:center;gap:10px;min-height:44px;width:fit-content;cursor:pointer;font-weight:500}#flat{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+#flatRow span{width:46px;height:27px;border-radius:14px;background:var(--night);position:relative;transition:background .15s}#flatRow span::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .15s}
+#flat:checked+span{background:var(--sun)}#flat:checked+span::after{left:22px;background:var(--night)}#flat:focus-visible+span{outline:3px solid var(--sun);outline-offset:3px}
 #cam{position:absolute;right:10px;top:10px;background:var(--sun);color:var(--night)}
 #toast{position:absolute;left:10px;right:10px;bottom:10px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);background:#fff;color:var(--night);border-radius:14px;padding:10px 14px;overflow-wrap:anywhere;pointer-events:none}
-@media(max-width:679px){#stage.three{margin-inline:-16px}#stage.three #real{border-radius:0;aspect-ratio:1/1.08}}
+@media(max-width:679px){#stage.three{margin-inline:-16px}#stage.three #real{border-radius:0;aspect-ratio:1/.86}}
 #ghost{position:fixed;pointer-events:none;z-index:9;transform:translate(-50%,-62%)}
 </style>
 <header>
@@ -68,6 +71,7 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
       <p id="toast" hidden></p>
     </div>
     <div class="who" id="bottom"><i></i><span class="n"></span><span class="took"></span></div>
+    <label id="flatRow"><input type="checkbox" role="switch" id="flat"><span></span>Flat board</label>
   </div>
   <style>
   aside{background:var(--deep);border-radius:18px;padding:18px;display:grid;gap:14px}
@@ -145,7 +149,7 @@ main{display:grid;gap:16px;padding:0 16px 32px;max-width:1080px;margin:auto}
       <table class="tally" id="score"></table>
       <ol id="log" aria-label="Moves"></ol>
       <div class="btns">
-        <button id="undo">Undo</button><button id="flip">Flip board</button><button id="flat">Flat board</button><button id="noise">Sound off</button>
+        <button id="undo">Undo</button><button id="flip">Flip board</button><button id="noise">Sound off</button>
         <button id="draw">Offer draw</button><button id="resign">Resign</button><button id="fresh">Main menu</button>
       </div>
     </div>
@@ -235,17 +239,17 @@ $('board').addEventListener('focusin', () => real && drawBoard()); $('board').ad
 async function loadReal() {
   if (real || wantFlat) return;
   try {
-    const { createBoard } = await import('./js/board3d.js?v=4');
+    const { createBoard } = await import('./js/board3d.js?v=5');
     $('stage').classList.add('three');
     real = await createBoard($('real'), { free: yes => { $('cam').hidden = !yes; }, sound: n => Sound.play(n) });
     drawBoard(); setFlat(wantFlat);
-  } catch (e) { console.warn('3D board not available:', e); real = null; $('stage').classList.remove('three'); $('flat').hidden = true; }
+  } catch (e) { console.warn('3D board not available:', e); real = null; $('stage').classList.remove('three'); $('flatRow').hidden = true; }
 }
 function setFlat(yes) {
   wantFlat = yes;
   real?.rest(yes); if (!yes && !real) loadReal();
   $('stage').classList.toggle('three', !yes && !!real);
-  $('flat').textContent = yes ? '3D board' : 'Flat board';
+  $('flat').checked = yes;
   if (yes || !real) $('cam').hidden = true;
 }
 const target = (e, from) => { // a tall piece can stand in front of the square behind it
@@ -599,7 +603,7 @@ const BANDS = [[600, 'New to chess'], [900, 'Beginner'], [1200, 'Casual player']
 const showElo = () => { const v = +$('elo').value; $('eloNum').textContent = v; $('eloName').textContent = BANDS.find(b => v < b[0])[1]; };
 $('elo').oninput = showElo;
 $('cam').onclick = () => real?.normal();
-$('flat').onclick = () => { setFlat(!wantFlat); drawBoard(); prefs(); };
+$('flat').onchange = () => { setFlat($('flat').checked); drawBoard(); prefs(); };
 $('noise').onclick = () => { Sound.on = !Sound.on; noise(); prefs(); };
 const noise = () => { $('noise').textContent = Sound.on ? 'Sound off' : 'Sound on'; };
 const prefs = () => { try { localStorage.setItem('checkpete-look', JSON.stringify({ flat: wantFlat, sound: Sound.on })); } catch {} };

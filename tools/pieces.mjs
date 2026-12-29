@@ -41,24 +41,24 @@ const M = (x, y, z, rx = 0, ry = 0, rz = 0) => new T.Matrix4().compose(new T.Vec
 const made = {};
 made.p = join([new Pen().foot(16.5, 5.6, 30).ring(10.2, 2.7, 6.4).l(5.9, 33.7).ball(8.6, 41, 5.6).geo(52)]);
 {
-  const g = new Pen().foot(20, 10.4, 37).ring(13.6, 2.6, 11.4).q(11.6, 41.5, 14.2, 44.5, 8).l(14.6, 45.2).l(14.6, 56.2).q(14.6, 57, 13.9, 57, 4).l(11.2, 57).q(10.6, 57, 10.5, 56.3, 4).l(10.4, 51.6).l(0, 51.2).geo(72);
-  made.r = join([cut(g, [0, 1, 2].map(i => [new T.BoxGeometry(40, 9, 3.7), M(0, 56.9, 0, 0, i * Math.PI / 3 + 0.26)]))]);
+  const g = new Pen().foot(20, 10.4, 37).ring(13.6, 2.6, 11.4).q(11.8, 41.5, 15.6, 44.8, 8).l(16.2, 45.6).l(16.2, 59.2).q(16.2, 60, 15.5, 60, 4).l(11.6, 60).q(11, 60, 10.9, 59.3, 4).l(10.8, 52.2).l(0, 51.8).geo(72);
+  made.r = join([cut(g, [0, 1].map(i => [new T.BoxGeometry(44, 13, 7), M(0, 60, 0, 0, i * Math.PI / 2 + 0.785)]))]);
 }
 {
-  const g = new Pen().foot(19.5, 5.9, 45).ring(11.6, 2.5, 8.6).ring(9.4, 2, 6.2).q(5.4, 51.6, 6.6, 53.2, 8).q(11.2, 57.2, 10.2, 62.6, 14).q(8.4, 70, 3.3, 74.6, 14).l(2.5, 75.1).ball(3.1, 77.5, 2.3).geo(64);
-  made.b = join([cut(g, [[new T.BoxGeometry(26, 1.9, 26), M(12.2, 71.6, 0, 0, 0, 0.88)]])]);
+  const g = new Pen().foot(19.5, 5.9, 45).ring(11.6, 2.5, 8.6).ring(9.4, 2, 6.2).q(5.4, 51.6, 6.6, 53.2, 8).q(13, 57.4, 11.8, 63.4, 14).q(9.6, 72, 3.6, 78.4, 14).l(2.8, 79).ball(3.8, 81.9, 2.6).geo(64);
+  made.b = join([cut(g, [[new T.BoxGeometry(26, 3.6, 30), M(14.6, 77, 0, 0, 0, 0.9)]])]);
 }
 {
-  const g = new Pen().foot(22, 6.4, 52).ring(13.2, 2.7, 9.8).ring(10.8, 2.2, 7.2).q(6.2, 59.8, 6.9, 63, 8).q(8.2, 74, 12.9, 82.6, 18).q(13.4, 84, 12.5, 84.1, 6).q(11.3, 83.9, 10.6, 82, 6).l(9.8, 80.6).q(8, 85.8, 3, 87.6, 12).l(2.5, 87.9).ball(3.3, 90.4, 2.4).geo(112);
+  const g = new Pen().foot(22, 6.4, 52).ring(13.2, 2.7, 9.8).ring(10.8, 2.2, 7.2).q(6.2, 59.8, 6.9, 63, 8).q(8, 74, 15, 84.6, 18).q(15.7, 86.4, 14.6, 86.5, 6).q(13.2, 86.2, 12, 83.4, 6).l(10.4, 79.6).q(8.6, 85.6, 3.4, 87.8, 12).l(2.9, 88.1).ball(4.3, 91.6, 2.8).geo(112);
   const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z), k = Math.max(0, Math.min(1, (y - 76) / 7)) * Math.max(0, Math.min(1, (r - 9.9) / 0.9)); if (k) p.setY(i, y - k * 2.7 * Math.pow(Math.abs(Math.cos(Math.atan2(z, x) * 4)), 3)); }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z), k = Math.max(0, Math.min(1, (y - 75) / 9)) * Math.max(0, Math.min(1, (r - 10.6) / 1.2)); if (k) p.setY(i, y - k * 5.2 * Math.pow(Math.abs(Math.cos(Math.atan2(z, x) * 4)), 3)); }
   g.computeVertexNormals(); made.q = join([g]);
 }
 {
   const g = new Pen().foot(23, 6.8, 57).ring(14, 2.9, 10.4).ring(11.4, 2.3, 7.6).q(6.6, 65.4, 7.3, 69, 8).q(8.6, 80, 13.2, 89.2, 18).q(13.8, 90.8, 12.6, 91.2, 7).q(8, 92.6, 4.2, 94.6, 10).q(3.2, 95.2, 3.1, 96, 4).l(0, 96).geo(64);
   const s = new T.Shape(), a = 1.5, w = 3.3, L = 5.2; // a cross with flared arms
   s.moveTo(-w * 0.8, -L - 0.4); s.quadraticCurveTo(-a, -2.4, -a, -a); s.quadraticCurveTo(-2.4, -a, -L, -w * 0.8); s.lineTo(-L, w * 0.8); s.quadraticCurveTo(-2.4, a, -a, a); s.quadraticCurveTo(-a, 2.4, -w * 0.8, L); s.lineTo(w * 0.8, L); s.quadraticCurveTo(a, 2.4, a, a); s.quadraticCurveTo(2.4, a, L, w * 0.8); s.lineTo(L, -w * 0.8); s.quadraticCurveTo(2.4, -a, a, -a); s.quadraticCurveTo(a, -2.4, w * 0.8, -L - 0.4); s.closePath();
-  const c = new T.ExtrudeGeometry(s, { depth: 2.2, bevelEnabled: true, bevelSize: 0.6, bevelThickness: 0.7, bevelSegments: 3, curveSegments: 8 }); c.deleteAttribute('uv'); c.translate(0, 101.2, -1.1);
+  const c = new T.ExtrudeGeometry(s, { depth: 2.2, bevelEnabled: true, bevelSize: 0.6, bevelThickness: 0.7, bevelSegments: 3, curveSegments: 8 }); c.deleteAttribute('uv'); c.translate(0, 0, -1.1); c.scale(1.45, 1.45, 1.6); c.translate(0, 103.6, 0);
   made.k = join([g, c]);
 }
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
@@ -66,7 +66,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
   const d = await io.read(process.argv[2]), n = d.getRoot().listNodes().find(x => x.getName() === 'Knight_B1'), pr = n.getMesh().listPrimitives()[0];
   const P = [...pr.getAttribute('POSITION').getArray()], N = [...pr.getAttribute('NORMAL').getArray()], I0 = [...pr.getIndices().getArray()], I = [];
   let lo = 9; for (let i = 1; i < P.length; i += 3) lo = Math.min(lo, P[i]);
-  const k = 1000 * 0.8, cutY = 0.0245; // drop the model's own foot
+  const k = 1000 * 0.86, cutY = 0.0245; // drop the model's own foot
   for (let i = 0; i < I0.length; i += 3) if ([0, 1, 2].some(j => P[I0[i + j] * 3 + 1] - lo > cutY)) I.push(I0[i], I0[i + 1], I0[i + 2]);
   for (let i = 0; i < P.length; i += 3) { P[i] *= k; P[i + 1] = (P[i + 1] - lo) * k - 5.2; P[i + 2] *= k; }
   const b = 19.5, foot = new Pen().l(b - 1, 0).q(b, 0, b, 1.1, 5).l(b, 3.6).q(b, 5, b - 1.4, 5.1, 6).l(b - 1.9, 5.3).q(b - 0.9, 7.6, b * 0.84, 10.6, 10).q(b * 0.8, 12, b * 0.77, 12.1, 5).l(b * 0.75, 12.4).l(b * 0.75, 13.4).q(b * 0.74, 15.6, b * 0.6, 16.4, 8).l(0, 16.8).geo(64);

@@ -11,7 +11,7 @@ const isWhite = p => p < 'a';
 // Where the fingers take hold, as a height above the board
 const GRIP = { k: 0.083, q: 0.078, b: 0.063, n: 0.056, r: 0.051, p: 0.042 };
 // and how thick the piece is there
-const GIRTH = { k: 0.024, q: 0.023, b: 0.0195, n: 0.019, r: 0.029, p: 0.017 };
+const GIRTH = { k: 0.024, q: 0.023, b: 0.023, n: 0.02, r: 0.032, p: 0.017 };
 const ease = t => t * t * (3 - 2 * t);
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -34,7 +34,7 @@ export async function createBoard(box, on) {
 
   const from = p => new URL('../models/' + p, import.meta.url).href;
   const gltf = new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder);
-  const [set, handFile, room] = await Promise.all([gltf.loadAsync(from('pieces.glb')), gltf.loadAsync(from('hand.glb')), new T.EXRLoader().loadAsync(from('room.exr'))]);
+  const [set, handFile, room] = await Promise.all([gltf.loadAsync(from('pieces.glb?v=2')), gltf.loadAsync(from('hand.glb')), new T.EXRLoader().loadAsync(from('room.exr'))]);
 
   const scene = new T.Scene();
   room.mapping = T.EquirectangularReflectionMapping;
@@ -130,7 +130,7 @@ vec3 woodOf(vec3 q, vec3 early, vec3 late, float tight, float pores, out float g
   const PIECE = { w: `float gl; vec3 q = vec3(P.x + 0.012 + uSeed.x, P.y + uSeed.y * 3.0, P.z + uSeed.z);
       col = woodOf(q, vec3(0.80, 0.555, 0.285), vec3(0.65, 0.39, 0.165), 330.0, 0.2, gl) * uSeed.w; gGloss = gl;`,
     b: `float gl; vec3 q = vec3(P.x + 0.012 + uSeed.x, P.y + uSeed.y * 3.0, P.z + uSeed.z);
-      col = woodOf(q, vec3(0.088, 0.047, 0.031), vec3(0.032, 0.018, 0.014), 300.0, 0.6, gl) * uSeed.w; gGloss = gl;` };
+      col = woodOf(q, vec3(0.185, 0.078, 0.042), vec3(0.075, 0.03, 0.019), 300.0, 0.6, gl) * uSeed.w; gGloss = gl;` };
   const kinds = {};
   set.scene.updateMatrixWorld(true);
   for (const n of [...set.scene.children]) n.traverse(o => { if (o.isMesh) kinds[n.name] = o.geometry; });
@@ -162,7 +162,8 @@ vec3 woodOf(vec3 q, vec3 early, vec3 late, float tight, float pores, out float g
   // Hand-placed pieces are never perfectly square on
   function settle(o, q) {
     const { p } = o.userData, wob = Math.sin(q * 12.9 + p.charCodeAt(0)) * 0.5;
-    o.rotation.y = (isWhite(p) ? Math.PI : 0) + wob * 0.22;
+    // Knights stand side-on, so the horse's head shows from either player's seat
+    o.rotation.y = (isWhite(p) ? Math.PI : 0) + (/n/i.test(p) ? 1.2 : /b/i.test(p) ? 0.5 : 0) + wob * 0.18;
     o.position.copy(spot(q)).add(new V(Math.sin(q * 7.7) * 0.002, 0, Math.cos(q * 5.1) * 0.002));
     return o;
   }
@@ -195,11 +196,11 @@ vec3 woodOf(vec3 q, vec3 early, vec3 late, float tight, float pores, out float g
   let flipped = false, free = false, glide = null;
   function home() {
     // Steep enough to see every square, low enough to see that the pieces are solid
-    const a = (camera.aspect < 1.15 ? 60 : 55) * Math.PI / 180, side = flipped ? 1 : -1;
+    const a = 49 * Math.PI / 180, side = flipped ? 1 : -1;
     const dir = new V(0, Math.sin(a), side * Math.cos(a)), goal = new V(0, 0.012, side * -0.006);
     // Back off until the board and the far pieces fit
     const cam = camera.clone(), pts = [];
-    for (const x of [-1, 1]) for (const z of [-1, 1]) { pts.push(new V(x * 0.294, 0.018, z * 0.294)); pts.push(new V(x * 0.23, 0.12, z * 0.22)); }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) { pts.push(new V(x * 0.276, 0.018, z * 0.284)); pts.push(new V(x * 0.235, 0.125, z * 0.22)); }
     let near = 0.5, far = 4;
     for (let i = 0; i < 24; i++) {
       const d = (near + far) / 2;
